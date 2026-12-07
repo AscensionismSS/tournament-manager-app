@@ -3,6 +3,7 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/services/system_security_service.dart';
 import '../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/utils/tournament_input_rules.dart';
 import '../controllers/admin_tournaments_controller.dart';
 import '../models/create_tournament_request.dart';
 import '../models/tournament_options_dto.dart';
@@ -101,15 +102,9 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
   void _onNextStep() {
     if (_currentStep == 1) {
       final name = _nameController.text.trim();
-      if (name.isEmpty) {
-        AppFeedback.showWarning(context, message: 'Digite o nome do campeonato.');
-        return;
-      }
-      if (name.length < 3) {
-        AppFeedback.showWarning(
-          context,
-          message: 'O nome do campeonato deve ter pelo menos 3 caracteres.',
-        );
+      final nameError = TournamentInputRules.validateTournamentName(name);
+      if (nameError != null) {
+        AppFeedback.showWarning(context, message: nameError);
         return;
       }
       _wizardState.name = name;

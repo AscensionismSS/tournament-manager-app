@@ -11,6 +11,7 @@ class RecoveryRequestDto {
   final String? personaName;
   final String type;
   final DateTime createdAtUtc;
+  final DateTime? expiresAtUtc;
   final bool isUsed;
   final DateTime? usedAtUtc;
 
@@ -24,12 +25,17 @@ class RecoveryRequestDto {
     this.personaName,
     required this.type,
     required this.createdAtUtc,
+    this.expiresAtUtc,
     this.isUsed = false,
     this.usedAtUtc,
   });
 
+  /// Indica se a solicitação já expirou
+  bool get isExpired =>
+      expiresAtUtc != null && DateTime.now().toUtc().isAfter(expiresAtUtc!);
+
   /// Indica se a solicitação está pendente de aprovação
-  bool get isPending => !isUsed;
+  bool get isPending => !isUsed && !isExpired;
 
   /// Verifica se possui Steam vinculada informada no DTO
   bool get isSteamLinked => steamId != null && steamId!.trim().isNotEmpty;
@@ -64,8 +70,9 @@ class RecoveryRequestDto {
 
     final createdAt = AppDateFormatter.tryParse(
           target['createdAtUtc'],
-          fallback: DateTime.now(),
+          fallback: DateTime.now().toUtc(),
         )!;
+    final expiresAt = AppDateFormatter.tryParse(target['expiresAtUtc']);
     final usedAt = AppDateFormatter.tryParse(target['usedAtUtc']);
 
     final bool isUsed = target['isUsed'] == true ||
@@ -74,15 +81,14 @@ class RecoveryRequestDto {
     return RecoveryRequestDto(
       id: target['id']?.toString() ?? '',
       userId: target['userId']?.toString() ?? '',
-      displayName: target['displayName']?.toString() ??
-          target['userName']?.toString() ??
-          'Jogador',
+      displayName: target['displayName']?.toString() ?? 'Jogador',
       email: target['email']?.toString() ?? '',
       avatarUrl: target['avatarUrl']?.toString(),
-      steamId: target['steamId']?.toString() ?? target['currentSteamId']?.toString(),
-      personaName: target['personaName']?.toString() ?? target['currentPersonaName']?.toString(),
+      steamId: target['steamId']?.toString(),
+      personaName: target['personaName']?.toString(),
       type: target['type']?.toString() ?? 'SteamUnlockRequest',
       createdAtUtc: createdAt,
+      expiresAtUtc: expiresAt,
       isUsed: isUsed,
       usedAtUtc: usedAt,
     );
@@ -98,6 +104,7 @@ class RecoveryRequestDto {
         if (personaName != null) 'personaName': personaName,
         'type': type,
         'createdAtUtc': createdAtUtc.toIso8601String(),
+        if (expiresAtUtc != null) 'expiresAtUtc': expiresAtUtc!.toIso8601String(),
         'isUsed': isUsed,
         if (usedAtUtc != null) 'usedAtUtc': usedAtUtc!.toIso8601String(),
       };

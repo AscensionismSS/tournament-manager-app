@@ -131,7 +131,7 @@ class GameScoreboardBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final isMobile = screenWidth < 650;
+    final isMobile = screenWidth < 820;
     final isTeamAWinner =
         series.teamAId != null && game.winnerTeamId == series.teamAId;
     final isTeamBWinner =

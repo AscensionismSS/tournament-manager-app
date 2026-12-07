@@ -22,6 +22,7 @@ class DraftTeamStartersCard extends StatelessWidget {
   final ValueChanged<DraftPlayerDto>? onRemoveReserve;
   final Future<String?> Function(String teamId, String newName)? onRenameTeam;
   final bool isLockedByPlayoffs;
+  final bool hasAvailablePoolPlayers;
 
   const DraftTeamStartersCard({
     super.key,
@@ -39,6 +40,7 @@ class DraftTeamStartersCard extends StatelessWidget {
     this.onRemoveReserve,
     this.onRenameTeam,
     this.isLockedByPlayoffs = false,
+    this.hasAvailablePoolPlayers = true,
   });
 
   @override
@@ -103,6 +105,7 @@ class DraftTeamStartersCard extends StatelessWidget {
             canManage: canManage,
             onStartSubstitution: onStartSubstitution,
             onCancelSubstitution: onCancelSubstitution,
+            hasAvailablePoolPlayers: hasAvailablePoolPlayers,
           ),
 
           const SizedBox(height: 6),
@@ -118,10 +121,12 @@ class DraftTeamStartersCard extends StatelessWidget {
                 canManage: canManage,
                 onStartSubstitution: onStartSubstitution,
                 onCancelSubstitution: onCancelSubstitution,
+                hasAvailablePoolPlayers: hasAvailablePoolPlayers,
               )
             else
               DraftPlaceholderSlotRow(
                 slotIndex: i + 2,
+                canManage: canManage,
                 isHighlightedNext: isCurrentTurn &&
                     i == otherStarters.length &&
                     substitutingPlayerId == null,
@@ -141,12 +146,14 @@ class DraftTeamStartersCard extends StatelessWidget {
                 onStartSubstitution: onStartSubstitution,
                 onCancelSubstitution: onCancelSubstitution,
                 onRemoveReserve: onRemoveReserve,
+                hasAvailablePoolPlayers: hasAvailablePoolPlayers,
               )
             else
               DraftPlaceholderSlotRow(
                 slotIndex: 6 + r,
                 reserveIndex: r + 1,
                 isReserve: true,
+                canManage: canManage,
                 isHighlightedNext: isSelectedForReserve &&
                     r == team.reserves.length &&
                     substitutingPlayerId == null,

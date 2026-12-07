@@ -121,7 +121,7 @@ class SteamLinkController extends ChangeNotifier {
     try {
       final responseJson = await ApiClient.post(
         ApiEndpoints.linkSteam,
-        body: {'steamId': _preview!.effectiveSteamId},
+        body: {'steamId': _preview!.steamId},
         requiresAuth: true,
       );
 
@@ -171,6 +171,9 @@ class SteamLinkController extends ChangeNotifier {
       return true;
     } on ApiException catch (e) {
       _errorMessage = e.message;
+      if (e.statusCode == 400) {
+        _isUnlockRequested = true;
+      }
       _isRequestingUnlock = false;
       notifyListeners();
       return false;

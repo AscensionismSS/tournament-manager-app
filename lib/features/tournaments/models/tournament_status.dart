@@ -38,6 +38,16 @@ enum TournamentStatus {
     }
   }
 
+  bool get isRegistrationOpen => this == TournamentStatus.registrationOpen;
+
+  bool get isInProgress =>
+      this == TournamentStatus.drafting ||
+      this == TournamentStatus.groupStage ||
+      this == TournamentStatus.playoffs;
+
+  bool get isFinished =>
+      this == TournamentStatus.completed || this == TournamentStatus.canceled;
+
   static TournamentStatus fromValue(dynamic val) {
     if (val == null) return TournamentStatus.draft;
     if (val is int) {
@@ -106,6 +116,30 @@ enum TournamentStatus {
     ),
   ];
 
+  /// Opções padronizadas de Filtro de Fase para a aba Em Andamento
+  static const List<AppSelectOption<TournamentStatus?>> inProgressPhaseOptions = [
+    AppSelectOption(
+      value: null,
+      label: 'Todas as Fases',
+      iconWidget: Icon(Icons.tune_rounded, size: 17, color: AppColors.primaryNeon),
+    ),
+    AppSelectOption(
+      value: TournamentStatus.drafting,
+      label: 'Draft de Times',
+      iconWidget: Icon(Icons.shuffle_rounded, size: 17, color: AppColors.primaryNeon),
+    ),
+    AppSelectOption(
+      value: TournamentStatus.groupStage,
+      label: 'Fase de Grupos',
+      iconWidget: Icon(Icons.grid_view_rounded, size: 17, color: AppColors.dotaGoldLight),
+    ),
+    AppSelectOption(
+      value: TournamentStatus.playoffs,
+      label: 'Playoffs & Finais',
+      iconWidget: Icon(Icons.emoji_events_rounded, size: 17, color: AppColors.primaryNeon),
+    ),
+  ];
+
   /// Opções padronizadas de Filtro de Status para o Painel Admin
   static const List<AppSelectOption<TournamentStatus?>> adminStatusOptions = [
     ...playerPhaseOptions,
@@ -115,4 +149,56 @@ enum TournamentStatus {
       iconWidget: Icon(Icons.edit_note_rounded, size: 17, color: AppColors.textSecondary),
     ),
   ];
+}
+
+/// Abas principais da tela de listagem de Torneios (Modo Jogador).
+enum TournamentListTab {
+  inProgress('Em Andamento', Icons.bolt_rounded),
+  registrationOpen('Inscrições Abertas', Icons.how_to_reg_rounded),
+  completed('Concluídos', Icons.check_circle_rounded),
+  all('Todos', Icons.grid_view_rounded);
+
+  final String label;
+  final IconData icon;
+
+  const TournamentListTab(this.label, this.icon);
+
+  String get sectionTitle {
+    switch (this) {
+      case TournamentListTab.all:
+        return 'TODOS OS CAMPEONATOS';
+      case TournamentListTab.registrationOpen:
+        return 'INSCRIÇÕES ABERTAS';
+      case TournamentListTab.inProgress:
+        return 'EM ANDAMENTO';
+      case TournamentListTab.completed:
+        return 'CONCLUÍDOS';
+    }
+  }
+
+  String get emptyTitle {
+    switch (this) {
+      case TournamentListTab.all:
+        return 'Nenhum Campeonato Disponível';
+      case TournamentListTab.registrationOpen:
+        return 'Nenhuma Inscrição Aberta';
+      case TournamentListTab.inProgress:
+        return 'Nenhum Campeonato em Andamento';
+      case TournamentListTab.completed:
+        return 'Nenhum Campeonato Concluído';
+    }
+  }
+
+  String get emptyMessage {
+    switch (this) {
+      case TournamentListTab.all:
+        return 'Ainda não há campeonatos publicados na arena competitiva.';
+      case TournamentListTab.registrationOpen:
+        return 'Não há campeonatos com inscrições abertas no momento.';
+      case TournamentListTab.inProgress:
+        return 'Não há campeonatos em fase de draft, grupos ou playoffs no momento.';
+      case TournamentListTab.completed:
+        return 'Ainda não há campeonatos concluídos ou encerrados.';
+    }
+  }
 }

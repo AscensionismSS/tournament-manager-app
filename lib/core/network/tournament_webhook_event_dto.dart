@@ -32,8 +32,12 @@ class TournamentWebhookEventDto {
 
   /// Chave única de deduplicação para evitar que o stream global e o stream da página
   /// disparem duas notificações idênticas no mesmo instante.
-  String get dedupKey =>
-      '$tournamentId:$version:$eventType:${matchSeriesId ?? ""}:${slotCode ?? ""}';
+  String get dedupKey {
+    if (eventType == 'SecuritySettingsUpdated') {
+      return '$tournamentId:$version:$eventType:${timestampUtc.toIso8601String()}';
+    }
+    return '$tournamentId:$version:$eventType:${matchSeriesId ?? ""}:${slotCode ?? ""}';
+  }
 
   /// Indica se a notificação pertence a um campeonato real navegável (exclui eventos globais de sistema)
   bool get hasValidTournamentTarget {
@@ -59,13 +63,16 @@ class TournamentWebhookEventDto {
       eventType == 'TournamentCompleted' ||
       eventType == 'PlayoffsGenerated' ||
       eventType == 'GroupStageCompleted' ||
-      eventType == 'TournamentStarted';
+      eventType == 'TournamentStarted' ||
+      eventType == 'DraftCompleted';
 
   /// Ícone temático de acordo com o `EventType` enviado pelo backend
   IconData get eventIcon {
     switch (eventType) {
       case 'TournamentStarted':
         return Icons.rocket_launch_rounded;
+      case 'DraftCompleted':
+        return Icons.how_to_reg_rounded;
       case 'MatchGameRecorded':
         return Icons.sports_esports_rounded;
       case 'GroupMatchCompleted':
@@ -110,13 +117,15 @@ class TournamentWebhookEventDto {
   /// Aceita tanto PascalCase (`JsonSerializer.Serialize` padrão do SSE no backend)
   /// quanto camelCase.
   factory TournamentWebhookEventDto.fromJson(Map<String, dynamic> json) {
+    final rawName =
+        (json['TournamentName'] ?? json['tournamentName'])?.toString().trim();
+    final tournamentName =
+        (rawName == null || rawName.isEmpty) ? 'Campeonato' : rawName;
+
     return TournamentWebhookEventDto(
       tournamentId:
           (json['TournamentId'] ?? json['tournamentId'] ?? '').toString(),
-      tournamentName: (json['TournamentName'] ??
-              json['tournamentName'] ??
-              'Campeonato')
-          .toString(),
+      tournamentName: tournamentName,
       eventType: (json['EventType'] ?? json['eventType'] ?? '').toString(),
       message: (json['Message'] ?? json['message'] ?? '').toString(),
       version: (json['Version'] ?? json['version']) is num

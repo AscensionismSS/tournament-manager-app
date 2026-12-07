@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import '../../features/tournaments/models/tournament_dto.dart';
+import '../../features/tournaments/models/tournament_summary_dto.dart';
 import '../theme/theme.dart';
 import 'tournament_card_sections.dart';
 
 /// Card oficial de exibição de Campeonatos na Arena Competitiva (Shared Widget - SRP & Dumb UI).
 /// Remodelado em formato estendido horizontal com capa panorâmica à esquerda e informações à direita.
 class AppTournamentCard extends StatefulWidget {
-  final TournamentDto tournament;
+  final TournamentSummaryDto tournament;
   final VoidCallback? onTap;
 
   const AppTournamentCard({
@@ -103,28 +103,59 @@ class _AppTournamentCardState extends State<AppTournamentCard> {
                     );
                   }
 
-                  // Em telas médias / desktop: layout horizontal estendido (168px)
-                  final bool isCompact = constraints.maxWidth < 900;
-                  final double bannerWidth = isCompact ? 200.0 : 270.0;
-
+                  // Em telas médias / desktop: padrão unificado com fundo panorâmico e gradiente de proteção
                   return SizedBox(
                     height: 168.0,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        // 1. Capa / Banner Lateral Esquerdo (Panorâmico e Integrado)
-                        TournamentCardBanner(
-                          tournament: t,
-                          width: bannerWidth,
-                          isVertical: false,
-                        ),
-
-                        // 2. Conteúdo Principal à Direita (Estendido Horizontalmente)
-                        Expanded(
-                          child: TournamentCardContent(
-                            tournament: t,
-                            isHovered: _isHovered,
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: FractionallySizedBox(
+                            widthFactor: 0.62,
+                            heightFactor: 1.0,
+                            child: ShaderMask(
+                              shaderCallback: (rect) => const LinearGradient(
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
+                                colors: [
+                                  Colors.transparent,
+                                  Colors.white,
+                                  Colors.white,
+                                ],
+                                stops: [0.0, 0.28, 1.0],
+                              ).createShader(rect),
+                              blendMode: BlendMode.dstIn,
+                              child: t.hasBanner
+                                  ? Image.network(
+                                      t.resolvedBannerUrl!,
+                                      fit: BoxFit.cover,
+                                      alignment: Alignment.centerRight,
+                                      filterQuality: FilterQuality.high,
+                                      errorBuilder: (_, __, ___) =>
+                                          _buildDefaultBanner(),
+                                    )
+                                  : _buildDefaultBanner(),
+                            ),
                           ),
+                        ),
+                        Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: [
+                                AppColors.surface.withValues(alpha: 0.96),
+                                AppColors.surface.withValues(alpha: 0.72),
+                                AppColors.surface.withValues(alpha: 0.20),
+                              ],
+                              stops: const [0.0, 0.46, 1.0],
+                            ),
+                          ),
+                        ),
+                        TournamentCardContent(
+                          tournament: t,
+                          isHovered: _isHovered,
                         ),
                       ],
                     ),
@@ -134,6 +165,18 @@ class _AppTournamentCardState extends State<AppTournamentCard> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildDefaultBanner() {
+    return Image.asset(
+      'assets/images/default_tournament_banner.png',
+      fit: BoxFit.cover,
+      alignment: Alignment.centerRight,
+      filterQuality: FilterQuality.high,
+      errorBuilder: (_, __, ___) => Container(
+        color: AppColors.canvasSurface,
       ),
     );
   }

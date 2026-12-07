@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/utils/auth_input_rules.dart';
 import '../../controllers/register_invite_controller.dart';
 import 'register_invite_steam_section.dart';
 
@@ -149,22 +150,11 @@ class _RegisterInviteFormState extends State<RegisterInviteForm> {
           AppInput(
             controller: controller.displayNameController,
             labelText: 'Seu Nickname na Arena',
-            hintText: 'ex: Miracle, Dendi, Shadow',
+            hintText: 'Apenas letras, números, - e _ (único na plataforma)',
             prefixIcon: Icons.badge_outlined,
             textInputAction: TextInputAction.next,
             onChanged: (_) => controller.clearSubmitError(),
-            validator: (v) {
-              if (v == null || v.trim().isEmpty) {
-                return 'Informe seu nickname.';
-              }
-              if (v.trim().length < 2) {
-                return 'O nickname deve ter pelo menos 2 caracteres.';
-              }
-              if (v.trim().length > 32) {
-                return 'O nickname não pode ultrapassar 32 caracteres.';
-              }
-              return null;
-            },
+            validator: AuthInputRules.validateDisplayName,
           ),
           const SizedBox(height: 16),
 
@@ -172,7 +162,7 @@ class _RegisterInviteFormState extends State<RegisterInviteForm> {
           AppInput(
             controller: controller.passwordController,
             labelText: 'Senha de Acesso',
-            hintText: 'Mínimo de 6 caracteres',
+            hintText: '8 a 24 caracteres (sem espaços)',
             isPassword: _obscurePassword,
             prefixIcon: Icons.lock_outline_rounded,
             textInputAction: TextInputAction.next,
@@ -188,13 +178,7 @@ class _RegisterInviteFormState extends State<RegisterInviteForm> {
                   setState(() => _obscurePassword = !_obscurePassword),
             ),
             onChanged: (_) => controller.clearSubmitError(),
-            validator: (v) {
-              if (v == null || v.isEmpty) return 'Informe uma senha.';
-              if (v.length < 6) {
-                return 'A senha deve conter ao menos 6 caracteres.';
-              }
-              return null;
-            },
+            validator: AuthInputRules.validateRegisterPassword,
           ),
           const SizedBox(height: 16),
 

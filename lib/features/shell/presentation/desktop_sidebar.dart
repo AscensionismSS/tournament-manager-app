@@ -6,6 +6,7 @@ import '../../../core/storage/token_storage.dart';
 import '../../../core/theme/theme.dart';
 import '../../auth/models/login_response.dart';
 import '../../pro_matches/controllers/pro_matches_controller.dart';
+import '../../tsurus_live/controllers/tsurus_live_controller.dart';
 import 'user_profile_menu.dart';
 
 /// Item de menu para a barra lateral
@@ -50,6 +51,11 @@ class DesktopSidebar extends StatelessWidget {
       label: 'Membros',
       icon: Icons.groups_rounded,
       routePath: '/members',
+    ),
+    SidebarNavItem(
+      label: 'Tsurus Live',
+      icon: Icons.sensors_rounded,
+      routePath: '/live',
     ),
   ];
 
@@ -330,6 +336,33 @@ class DesktopSidebar extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          if (item.routePath == '/live')
+            ValueListenableBuilder<int>(
+              valueListenable: TsurusLiveController.liveCountNotifier,
+              builder: (context, liveCount, _) {
+                if (liveCount <= 0) return const SizedBox.shrink();
+                return Tooltip(
+                  message:
+                      '$liveCount ${liveCount == 1 ? "streamer ao vivo" : "streamers ao vivo"}',
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    margin: const EdgeInsets.only(left: 8),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.primaryNeon,
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primaryNeon.withValues(alpha: 0.75),
+                          blurRadius: 6,
+                          spreadRadius: 1,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
           if (item.routePath == '/pro-matches')
             ValueListenableBuilder<int>(
               valueListenable: ProMatchesController.liveMatchesCountNotifier,
@@ -387,37 +420,55 @@ class DesktopSidebar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          AppAvatar.steamOrBrand(
-            avatarUrl: profile?.dotaAvatarUrl,
-            size: 32,
-          ),
-          const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+            child: InkWell(
+              onTap: () {
+                onNavigate?.call();
+                if (currentRoute != '/profile') {
+                  context.go('/profile');
+                }
+              },
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                child: Row(
+                  children: [
+                    AppAvatar.steamOrBrand(
+                      avatarUrl: profile?.dotaAvatarUrl,
+                      size: 32,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            name,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            role.toUpperCase(),
+                            style: TextStyle(
+                              color: profile?.isSuperAdmin == true
+                                  ? AppColors.dotaGold
+                                  : AppColors.textSecondary,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                Text(
-                  role.toUpperCase(),
-                  style: TextStyle(
-                    color: profile?.isSuperAdmin == true
-                        ? AppColors.dotaGold
-                        : AppColors.textSecondary,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
           AppIconButton(

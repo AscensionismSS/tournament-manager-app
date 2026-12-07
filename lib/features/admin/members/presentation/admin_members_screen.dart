@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/shared_widgets/shared_widgets.dart';
+import '../../../../core/storage/token_storage.dart';
 import '../../../../core/theme/theme.dart';
-import '../../../members/models/member_dto.dart';
+import '../models/admin_member_dto.dart';
 import '../../../members/models/recovery_request_dto.dart';
 import '../controllers/admin_members_controller.dart';
 import 'admin_members_dialogs.dart';
@@ -35,13 +36,24 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
   bool _isFillCheckQueued = false;
   bool _isScrolled = false;
 
+  bool get _canViewRecoveryRequests {
+    final profile = TokenStorage.profileNotifier.value;
+    return (profile?.isSuperAdmin ?? false) || (profile?.isRootOwner ?? false);
+  }
+
   @override
   void initState() {
     super.initState();
-    _controller = AdminMembersController(initialTab: widget.initialTab);
+    final canViewRequests = _canViewRecoveryRequests;
+    final effectiveInitialTab = canViewRequests
+        ? widget.initialTab
+        : AdminMembersTab.members;
+    _controller = AdminMembersController(initialTab: effectiveInitialTab);
     _controller.addListener(_scheduleViewportFillCheck);
     _controller.fetchMembers();
-    _controller.fetchRecoveryRequests();
+    if (canViewRequests) {
+      _controller.fetchRecoveryRequests();
+    }
     _scrollController.addListener(_onScroll);
   }
 
@@ -86,9 +98,12 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
   @override
   void didUpdateWidget(covariant AdminMembersScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final targetTab = _canViewRecoveryRequests
+        ? widget.initialTab
+        : AdminMembersTab.members;
     if (oldWidget.initialTab != widget.initialTab &&
-        _controller.activeTab != widget.initialTab) {
-      _controller.setActiveTab(widget.initialTab);
+        _controller.activeTab != targetTab) {
+      _controller.setActiveTab(targetTab);
     }
   }
 
@@ -101,7 +116,7 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
     super.dispose();
   }
 
-  void _onToggleStatus(MemberDto member) =>
+  void _onToggleStatus(AdminMemberDto member) =>
       AdminMembersDialogs.toggleStatus(context, _controller, member);
 
   void _onApproveRecovery(RecoveryRequestDto req) =>
@@ -139,7 +154,12 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
                   children: [
                     AdminMembersTabSwitcher(
                       activeTab: _controller.activeTab,
+                      canViewRecoveryRequests: _canViewRecoveryRequests,
                       onTabChanged: (tab) {
+                        if (tab == AdminMembersTab.recoveryRequests &&
+                            !_canViewRecoveryRequests) {
+                          return;
+                        }
                         _controller.setActiveTab(tab);
                         final targetPath =
                             tab == AdminMembersTab.recoveryRequests
@@ -172,7 +192,8 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
               Expanded(
                 child: RefreshIndicator(
                   onRefresh: () async {
-                    if (_controller.activeTab == AdminMembersTab.members) {
+                    if (!_canViewRecoveryRequests ||
+                        _controller.activeTab == AdminMembersTab.members) {
                       await _controller.fetchMembers();
                     } else {
                       await _controller.fetchRecoveryRequests();

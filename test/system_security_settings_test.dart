@@ -12,7 +12,7 @@ import 'package:tournament_creator_front/features/draft/presentation/widgets/dra
 import 'package:tournament_creator_front/features/shell/presentation/system_security_dialog.dart';
 import 'package:tournament_creator_front/features/tournaments/controllers/matches_controller.dart';
 import 'package:tournament_creator_front/features/tournaments/controllers/tournament_details_controller.dart';
-import 'package:tournament_creator_front/features/tournaments/models/match_series_dto.dart';
+import 'package:tournament_creator_front/features/tournaments/models/match_series_summary_dto.dart';
 import 'package:tournament_creator_front/features/tournaments/models/tournament_dto.dart';
 import 'package:tournament_creator_front/features/tournaments/presentation/widgets/header/tournament_header_quick_actions.dart';
 import 'package:tournament_creator_front/features/tournaments/presentation/widgets/tournament_series_card.dart';
@@ -97,6 +97,35 @@ void main() {
       expect(json['lockTournamentCreation'], isTrue);
       expect(json['lockResultSubmission'], isFalse);
       expect(json['message'], 'Aviso urgente');
+    });
+
+    test('PublicSecurityStatus.fromJson parses the 6 public DTO fields', () {
+      final json = {
+        'maintenanceMode': false,
+        'message': 'Inscrições pausadas temporariamente.',
+        'isResultSubmissionLocked': false,
+        'isTournamentRegistrationLocked': true,
+        'isTournamentCreationLocked': false,
+        'isDraftPicksLocked': true,
+      };
+
+      final publicStatus = PublicSecurityStatus.fromJson(json);
+
+      expect(publicStatus.maintenanceMode, isFalse);
+      expect(publicStatus.message, 'Inscrições pausadas temporariamente.');
+      expect(publicStatus.isResultSubmissionLocked, isFalse);
+      expect(publicStatus.isTournamentRegistrationLocked, isTrue);
+      expect(publicStatus.isTournamentCreationLocked, isFalse);
+      expect(publicStatus.isDraftPicksLocked, isTrue);
+
+      final mapped = publicStatus.toSystemSecuritySettings();
+      expect(mapped.maintenanceMode, isFalse);
+      expect(mapped.isTournamentRegistrationLocked, isTrue);
+      expect(mapped.isDraftPicksLocked, isTrue);
+      expect(mapped.lockTournamentRegistration, isTrue);
+      expect(mapped.lockDraftPicks, isTrue);
+      expect(mapped.updatedAtUtc, isNull);
+      expect(mapped.updatedBy, isNull);
     });
   });
 
@@ -261,7 +290,7 @@ void main() {
         ),
       );
 
-      final series = MatchSeriesDto.fromJson({
+      final series = MatchSeriesSummaryDto.fromJson({
         'id': 'series-sec-1',
         'tournamentId': 't-1',
         'teamAId': 'team-a',
@@ -379,7 +408,7 @@ void main() {
     testWidgets('TournamentSeriesCard reactively switches to locked when settingsNotifier changes', (tester) async {
       SystemSecurityService.instance.updateLocal(SystemSecuritySettings.initial());
 
-      final series = MatchSeriesDto.fromJson({
+      final series = MatchSeriesSummaryDto.fromJson({
         'id': 'series-reactive-1',
         'tournamentId': 't-1',
         'teamAId': 'team-a',

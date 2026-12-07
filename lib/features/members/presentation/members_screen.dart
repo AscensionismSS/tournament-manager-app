@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/shared_widgets/shared_widgets.dart';
 import '../../../core/theme/theme.dart';
 import '../controllers/members_controller.dart';
-import '../models/member_dto.dart';
+import '../models/public_member_dto.dart';
 import 'widgets/members_filter_bar.dart';
 
 /// Tela oficial de Membros da Comunidade / Times (SRP).
@@ -20,9 +21,9 @@ class _MembersScreenState extends State<MembersScreen> {
 
   late final MembersController _controller;
   final ScrollController _scrollController = ScrollController();
+  final ValueNotifier<bool> _isScrolledNotifier = ValueNotifier<bool>(false);
   Size? _lastViewportSize;
   bool _isFillCheckQueued = false;
-  bool _isScrolled = false;
 
   @override
   void initState() {
@@ -56,10 +57,8 @@ class _MembersScreenState extends State<MembersScreen> {
     if (!_scrollController.hasClients) return;
     final currentScroll = _scrollController.position.pixels;
     final scrolledNow = currentScroll > 6.0;
-    if (_isScrolled != scrolledNow && mounted) {
-      setState(() {
-        _isScrolled = scrolledNow;
-      });
+    if (_isScrolledNotifier.value != scrolledNow) {
+      _isScrolledNotifier.value = scrolledNow;
     }
 
     final maxScroll = _scrollController.position.maxScrollExtent;
@@ -74,6 +73,7 @@ class _MembersScreenState extends State<MembersScreen> {
     _controller.removeListener(_scheduleViewportFillCheck);
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
+    _isScrolledNotifier.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -105,10 +105,15 @@ class _MembersScreenState extends State<MembersScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // 1. Barra de Busca e Filtros Fixa no Topo (Sticky Header Canônico)
-              AppPageStickyBar(
-                isScrolled: _isScrolled,
-                horizontalPadding: horizontalPadding,
-                child: MembersFilterBar(controller: _controller),
+              ValueListenableBuilder<bool>(
+                valueListenable: _isScrolledNotifier,
+                builder: (context, isScrolled, _) {
+                  return AppPageStickyBar(
+                    isScrolled: isScrolled,
+                    horizontalPadding: horizontalPadding,
+                    child: MembersFilterBar(controller: _controller),
+                  );
+                },
               ),
 
               // 2. Área Rolável de Jogadores com Infinite Scroll
@@ -180,7 +185,8 @@ class _MembersScreenState extends State<MembersScreen> {
                                   SizedBox(
                                     width: itemWidth,
                                     height: _cardHeight,
-                                    child: _buildMemberCard(_controller.myMember!),
+                                    child:
+                                        _buildMemberCard(_controller.myMember!),
                                   ),
                                 ],
                               ),
@@ -231,10 +237,11 @@ class _MembersScreenState extends State<MembersScreen> {
                             ),
                             sliver: crossAxisCount == 1
                                 ? SliverList(
+                                    key: const ValueKey('members_sliver_list'),
                                     delegate: SliverChildBuilderDelegate(
                                       (context, index) {
-                                        final member =
-                                            _controller.visibleOtherMembers[index];
+                                        final member = _controller
+                                            .visibleOtherMembers[index];
                                         return Padding(
                                           padding: const EdgeInsets.only(
                                             bottom: mainAxisSpacing,
@@ -246,11 +253,14 @@ class _MembersScreenState extends State<MembersScreen> {
                                           ),
                                         );
                                       },
-                                      childCount:
-                                          _controller.visibleOtherMembers.length,
+                                      childCount: _controller
+                                          .visibleOtherMembers.length,
                                     ),
                                   )
                                 : SliverGrid(
+                                    key: ValueKey(
+                                      'members_sliver_grid_$crossAxisCount',
+                                    ),
                                     gridDelegate:
                                         SliverGridDelegateWithFixedCrossAxisCount(
                                       crossAxisCount: crossAxisCount,
@@ -260,12 +270,12 @@ class _MembersScreenState extends State<MembersScreen> {
                                     ),
                                     delegate: SliverChildBuilderDelegate(
                                       (context, index) {
-                                        final member =
-                                            _controller.visibleOtherMembers[index];
+                                        final member = _controller
+                                            .visibleOtherMembers[index];
                                         return _buildMemberCard(member);
                                       },
-                                      childCount:
-                                          _controller.visibleOtherMembers.length,
+                                      childCount: _controller
+                                          .visibleOtherMembers.length,
                                     ),
                                   ),
                           ),
@@ -274,8 +284,9 @@ class _MembersScreenState extends State<MembersScreen> {
                           AppInfiniteScrollFooter(
                             hasMore: _controller.hasMore,
                             isLoadingMore: _controller.isLoadingMore,
-                            showCompletedLabel: _controller.otherMembers.length >
-                                MembersController.pageSize,
+                            showCompletedLabel:
+                                _controller.otherMembers.length >
+                                    MembersController.pageSize,
                             loadingLabel: 'Carregando mais jogadores...',
                             idleLoadMoreLabel: 'Carregar mais jogadores',
                             completedLabel:
@@ -296,7 +307,7 @@ class _MembersScreenState extends State<MembersScreen> {
     );
   }
 
-  Widget _buildMemberCard(MemberDto member) {
+  Widget _buildMemberCard(PublicMemberDto member) {
     return AppPlayerCard(
       nickname: member.effectiveNickname,
       initials: member.initials,
@@ -307,9 +318,12 @@ class _MembersScreenState extends State<MembersScreen> {
       steamId: member.dotaFriendId,
       openDotaUrl: member.openDotaUrl,
       steamProfileUrl: member.computedSteamProfileUrl,
+      twitchChannelUrl: member.twitchChannelUrl,
       roles: member.roles,
       preferredRole: member.preferredRole,
       isMe: member.userId == _controller.currentUserId,
+      onTap: () =>
+          context.push('/players/${Uri.encodeComponent(member.displayName)}'),
     );
   }
 }

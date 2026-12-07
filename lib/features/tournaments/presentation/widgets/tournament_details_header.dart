@@ -19,10 +19,8 @@ class TournamentDetailsHeader extends StatelessWidget {
   final VoidCallback? onOpenRegistrations;
   final VoidCallback onCloseRegistrations;
   final VoidCallback onStartTournament;
-  final VoidCallback? onOpenDraftRoom;
   final VoidCallback? onAdvanceToPlayoffs;
   final VoidCallback? onRevertToGroupStage;
-  final VoidCallback? onCancelTournament;
   final VoidCallback? onDeleteTournament;
   final VoidCallback? onLockResults;
   final VoidCallback? onUnlockResults;
@@ -38,10 +36,8 @@ class TournamentDetailsHeader extends StatelessWidget {
     this.onOpenRegistrations,
     required this.onCloseRegistrations,
     required this.onStartTournament,
-    this.onOpenDraftRoom,
     this.onAdvanceToPlayoffs,
     this.onRevertToGroupStage,
-    this.onCancelTournament,
     this.onDeleteTournament,
     this.onLockResults,
     this.onUnlockResults,
@@ -49,15 +45,16 @@ class TournamentDetailsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const double bannerHeight = 150.0;
-
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. Botão Canônico Unificado de Retorno (AppBackButton)
-        AppBackButton(
-          label: 'VOLTAR PARA CAMPEONATOS',
-          onPressed: onBack,
+        // 1. Linha Superior: Retorno à esquerda
+        Align(
+          alignment: Alignment.centerLeft,
+          child: AppBackButton(
+            label: 'VOLTAR PARA CAMPEONATOS',
+            onPressed: onBack,
+          ),
         ),
         const SizedBox(height: 10),
 
@@ -82,13 +79,66 @@ class TournamentDetailsHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Banner Hero (com imagem, badges e faixa de trava de resultados)
-              TournamentHeaderBanner(
-                tournament: tournament,
-                height: bannerHeight,
+              // Banner Hero (com ações administrativas ancoradas no topo direito)
+              Stack(
+                children: [
+                  TournamentHeaderBanner(
+                    tournament: tournament,
+                  ),
+                  if (canManage)
+                    Positioned(
+                      top: 12,
+                      right: 16,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.background.withValues(alpha: 0.86),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: AppColors.borderHighlight.withValues(
+                              alpha: 0.70,
+                            ),
+                            width: 1.0,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.50),
+                              blurRadius: 12,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: TournamentHeaderQuickActions(
+                          tournament: tournament,
+                          draftSnapshot: controller.draftSnapshot,
+                          canManage: canManage,
+                          canAccessDraftRoom: controller.canAccessDraftRoom(
+                            canManage: canManage,
+                          ),
+                          canAdvanceToPlayoffs: controller.canAdvanceToPlayoffs,
+                          hasStartedMatches: controller.matches
+                              .any((m) => m.isOngoing || m.isCompleted),
+                          showAdminActions: true,
+                          showPlayerActions: false,
+                          onRegisterAction: onRegisterAction,
+                          onOpenRegistrations: onOpenRegistrations,
+                          onCloseRegistrations: onCloseRegistrations,
+                          onStartTournament: onStartTournament,
+                          onAdvanceToPlayoffs: onAdvanceToPlayoffs,
+                          onRevertToGroupStage: onRevertToGroupStage,
+                          onDeleteTournament: onDeleteTournament,
+                          onLockResults: onLockResults,
+                          onUnlockResults: onUnlockResults,
+                        ),
+                      ),
+                    ),
+                ],
               ),
 
-              // Faixa Inferior de Metadados e Ações Rápidas
+              // Faixa Inferior: Título, Badges, Metadados e Ações Rápidas
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                 decoration: BoxDecoration(
@@ -100,61 +150,134 @@ class TournamentDetailsHeader extends StatelessWidget {
                     ),
                   ),
                 ),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 16,
-                  runSpacing: 12,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Metadados: Data Início | Data Fim | Equipes | Modalidade
+                    // Título + Badges fora do banner para não cobrir a arte
                     Wrap(
-                      spacing: 20,
-                      runSpacing: 8,
+                      alignment: WrapAlignment.spaceBetween,
                       crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 8,
                       children: [
-                        _buildMetaItem(
-                          icon: Icons.event_available_rounded,
-                          iconColor: AppColors.dotaGold,
-                          label: 'INÍCIO',
-                          value: tournament.startDateLabel,
+                        Text(
+                          tournament.name.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.8,
+                            color: Colors.white,
+                          ),
                         ),
-                        _buildMetaItem(
-                          icon: Icons.event_rounded,
-                          iconColor: AppColors.primaryNeon,
-                          label: 'FIM',
-                          value: tournament.endDateLabel,
-                        ),
-                        _buildMetaItem(
-                          icon: Icons.groups_rounded,
-                          iconColor: AppColors.dotaGoldLight,
-                          label: 'VAGAS',
-                          value: tournament.teamsProgressLabel,
-                        ),
-                        _buildMetaItem(
-                          icon: tournament.entryModeIcon,
-                          iconColor: tournament.entryModeColor,
-                          label: 'MODALIDADE',
-                          value: tournament.entryModeLabel,
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            AppBadge.dot(
+                              label: tournament.status.label,
+                              customColor: tournament.status.color,
+                              height: 26,
+                            ),
+                            AppBadge.pill(
+                              label: tournament.formatLabel,
+                              icon: Icons.alt_route_rounded,
+                              customColor: AppColors.dotaGoldLight,
+                              height: 26,
+                            ),
+                            if (tournament.isResultSubmissionLocked)
+                              Tooltip(
+                                message: tournament.resultLockReasonLabel,
+                                child: const AppBadge(
+                                  label: 'RESULTADOS TRAVADOS',
+                                  variant: AppBadgeVariant.error,
+                                  icon: Icons.lock_clock_rounded,
+                                  height: 26,
+                                ),
+                              ),
+                          ],
                         ),
                       ],
                     ),
+                    const SizedBox(height: 12),
+                    Divider(
+                      height: 1,
+                      color: AppColors.border.withValues(alpha: 0.45),
+                    ),
+                    const SizedBox(height: 12),
+                    LayoutBuilder(
+                      builder: (context, headerConstraints) {
+                        final metadataWrap = Wrap(
+                          spacing: 20,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            _buildMetaItem(
+                              icon: Icons.calendar_today_rounded,
+                              iconColor: AppColors.dotaGold,
+                              label: 'CRIADO EM',
+                              value: tournament.formattedDateOnly,
+                            ),
+                            _buildMetaItem(
+                              icon: Icons.groups_rounded,
+                              iconColor: AppColors.dotaGoldLight,
+                              label: 'VAGAS',
+                              value: tournament.teamsProgressLabel,
+                            ),
+                            _buildMetaItem(
+                              icon: tournament.entryModeIcon,
+                              iconColor: tournament.entryModeColor,
+                              label: 'MODALIDADE',
+                              value: tournament.entryModeLabel,
+                            ),
+                          ],
+                        );
 
-                    // Botões de Ação e Menu Popup
-                    TournamentHeaderQuickActions(
-                      tournament: tournament,
-                      canManage: canManage,
-                      canAdvanceToPlayoffs: controller.canAdvanceToPlayoffs,
-                      onRegisterAction: onRegisterAction,
-                      onOpenRegistrations: onOpenRegistrations,
-                      onCloseRegistrations: onCloseRegistrations,
-                      onStartTournament: onStartTournament,
-                      onOpenDraftRoom: onOpenDraftRoom,
-                      onAdvanceToPlayoffs: onAdvanceToPlayoffs,
-                      onRevertToGroupStage: onRevertToGroupStage,
-                      onCancelTournament: onCancelTournament,
-                      onDeleteTournament: onDeleteTournament,
-                      onLockResults: onLockResults,
-                      onUnlockResults: onUnlockResults,
+                        final playerActions = TournamentHeaderQuickActions(
+                          tournament: tournament,
+                          draftSnapshot: controller.draftSnapshot,
+                          canManage: canManage,
+                          canAccessDraftRoom: controller.canAccessDraftRoom(
+                            canManage: canManage,
+                          ),
+                          canAdvanceToPlayoffs: controller.canAdvanceToPlayoffs,
+                          showAdminActions: false,
+                          showPlayerActions: true,
+                          onRegisterAction: onRegisterAction,
+                          onOpenRegistrations: onOpenRegistrations,
+                          onCloseRegistrations: onCloseRegistrations,
+                          onStartTournament: onStartTournament,
+                          onAdvanceToPlayoffs: onAdvanceToPlayoffs,
+                          onRevertToGroupStage: onRevertToGroupStage,
+                          onDeleteTournament: onDeleteTournament,
+                          onLockResults: onLockResults,
+                          onUnlockResults: onUnlockResults,
+                        );
+
+                        if (headerConstraints.maxWidth >= 720) {
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(child: metadataWrap),
+                              const SizedBox(width: 16),
+                              playerActions,
+                            ],
+                          );
+                        }
+
+                        return Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 16,
+                          runSpacing: 12,
+                          children: [
+                            metadataWrap,
+                            playerActions,
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),

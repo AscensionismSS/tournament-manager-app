@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tournament_creator_front/features/tournaments/models/match_series_dto.dart';
+import 'package:tournament_creator_front/features/tournaments/models/match_series_summary_dto.dart';
 import 'package:tournament_creator_front/features/tournaments/models/tournament_dto.dart';
 import 'package:tournament_creator_front/features/tournaments/models/tournament_status.dart';
 import 'package:tournament_creator_front/features/tournaments/models/tournament_team_dto.dart';
@@ -46,7 +46,7 @@ void main() {
         'separates group stage and playoff rounds cleanly without collision',
         (tester) async {
       final matches = [
-        const MatchSeriesDto(
+        const MatchSeriesSummaryDto(
           id: 'm1',
           tournamentId: 'tourney-1',
           slotCode: 'G_R1_M1',
@@ -60,7 +60,7 @@ void main() {
           teamBName: 'Team Beta',
           scoreTeamB: 0,
         ),
-        const MatchSeriesDto(
+        const MatchSeriesSummaryDto(
           id: 'm2',
           tournamentId: 'tourney-1',
           slotCode: 'QF1',
@@ -120,7 +120,7 @@ void main() {
 
       // 4 teams playing in round 1, Team Epsilon resting (BYE)
       final round1Matches = [
-        const MatchSeriesDto(
+        const MatchSeriesSummaryDto(
           id: 'm1',
           tournamentId: 'tourney-odd',
           slotCode: 'G_R1_M1',
@@ -132,7 +132,7 @@ void main() {
           teamBId: 't2',
           teamBName: 'Team Beta',
         ),
-        const MatchSeriesDto(
+        const MatchSeriesSummaryDto(
           id: 'm2',
           tournamentId: 'tourney-odd',
           slotCode: 'G_R1_M2',
@@ -167,7 +167,7 @@ void main() {
     testWidgets('renders filter bar with round, team and status selectors',
         (tester) async {
       final matches = [
-        const MatchSeriesDto(
+        const MatchSeriesSummaryDto(
           id: 'm1',
           tournamentId: 'tourney-1',
           slotCode: 'G_R1_M1',
@@ -225,7 +225,7 @@ void main() {
 
       // Round 3 has 3 matches (6 teams playing), and Time 5 is resting (BYE)
       final round3Matches = [
-        const MatchSeriesDto(
+        const MatchSeriesSummaryDto(
           id: 'm1',
           tournamentId: 'tourney-odd-7',
           slotCode: 'G_R3_M1',
@@ -237,7 +237,7 @@ void main() {
           teamBId: 't-jum',
           teamBName: 'JUMBALAIA',
         ),
-        const MatchSeriesDto(
+        const MatchSeriesSummaryDto(
           id: 'm2',
           tournamentId: 'tourney-odd-7',
           slotCode: 'G_R3_M2',
@@ -249,7 +249,7 @@ void main() {
           teamBId: 't3',
           teamBName: 'Time 3',
         ),
-        const MatchSeriesDto(
+        const MatchSeriesSummaryDto(
           id: 'm3',
           tournamentId: 'tourney-odd-7',
           slotCode: 'G_R3_M3',

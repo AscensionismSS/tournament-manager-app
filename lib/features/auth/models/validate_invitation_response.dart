@@ -2,13 +2,13 @@
 /// Reflete fielmente o contrato do backend para validação anônima de convite.
 class ValidateInvitationResponse {
   final bool isValid;
-  final String email;
+  final String? email;
   final String targetRole;
   final String? errorMessage;
 
   const ValidateInvitationResponse({
     required this.isValid,
-    required this.email,
+    this.email,
     required this.targetRole,
     this.errorMessage,
   });
@@ -31,7 +31,7 @@ class ValidateInvitationResponse {
 
     return ValidateInvitationResponse(
       isValid: valid,
-      email: (target['email'] ?? target['Email'] ?? '').toString(),
+      email: target['email']?.toString() ?? target['Email']?.toString(),
       targetRole: (target['targetRole'] ?? target['TargetRole'] ?? 'Player').toString(),
       errorMessage: target['message']?.toString() ??
           target['errorMessage']?.toString() ??
@@ -41,7 +41,7 @@ class ValidateInvitationResponse {
 
   Map<String, dynamic> toJson() => {
         'isValid': isValid,
-        'email': email,
+        if (email != null) 'email': email,
         'targetRole': targetRole,
         if (errorMessage != null) 'errorMessage': errorMessage,
       };

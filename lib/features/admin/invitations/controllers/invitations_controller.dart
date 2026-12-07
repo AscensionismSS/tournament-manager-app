@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_endpoints.dart';
+import '../../../../core/utils/app_date_formatter.dart';
 import '../models/create_invitation_request.dart';
 import '../models/invitation_dto.dart';
 
@@ -331,11 +332,19 @@ class InvitationsController extends ChangeNotifier {
       );
       if (_isDisposed) return false;
 
-      final updated = InvitationDto.fromJson(responseJson);
-
       final index = _allInvitations.indexWhere((i) => i.id == id);
       if (index >= 0) {
-        _allInvitations[index] = updated;
+        final payload = responseJson['data'] is Map<String, dynamic>
+            ? responseJson['data'] as Map<String, dynamic>
+            : responseJson;
+        _allInvitations[index] = _allInvitations[index].copyWith(
+          isRevoked: payload['isRevoked'] == true ||
+              payload['IsRevoked'] == true ||
+              payload['isRevoked']?.toString().toLowerCase() == 'true',
+          revokedAtUtc: AppDateFormatter.tryParse(
+            payload['revokedAtUtc'] ?? payload['RevokedAtUtc'],
+          ),
+        );
       } else {
         await fetchInvitations();
       }

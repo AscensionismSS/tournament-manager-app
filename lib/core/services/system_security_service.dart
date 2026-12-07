@@ -31,16 +31,16 @@ class SystemSecurityService {
   bool get isDraftPicksLocked => current.isDraftPicksLocked;
   String? get message => current.message;
 
-  /// Inicializa ouvintes e carrega as configurações do backend
+  /// Inicializa ouvintes e carrega o status público de segurança do backend
   Future<void> init() async {
     if (!_isInitialized) {
       _isInitialized = true;
       SignalRService.instance.addSecuritySettingsListener(_onSignalRSettingsReceived);
     }
-    await fetchSettings();
+    await fetchPublicStatus();
   }
 
-  /// Trata a notificação em tempo real enviada pelo backend via SignalR
+  /// Trata a notificação em tempo real enviada pelo backend via SignalR (PublicSecurityStatusDto)
   void _onSignalRSettingsReceived(dynamic raw) {
     try {
       Map<String, dynamic>? map;
@@ -58,13 +58,13 @@ class SystemSecurityService {
       }
 
       if (map != null) {
-        final updated = SystemSecuritySettings.fromJson(map);
-        settingsNotifier.value = updated;
+        final status = PublicSecurityStatus.fromJson(map);
+        settingsNotifier.value = status.toSystemSecuritySettings();
         if (kDebugMode) {
           debugPrint('SystemSecurityService: Atualizado via SignalR -> '
-              'maintenance=${updated.maintenanceMode}, locks=[res:${updated.lockResultSubmission}, '
-              'reg:${updated.lockTournamentRegistration}, create:${updated.lockTournamentCreation}, '
-              'draft:${updated.lockDraftPicks}]');
+              'maintenance=${status.maintenanceMode}, locks=[res:${status.isResultSubmissionLocked}, '
+              'reg:${status.isTournamentRegistrationLocked}, create:${status.isTournamentCreationLocked}, '
+              'draft:${status.isDraftPicksLocked}]');
         }
       }
     } catch (e) {
@@ -74,19 +74,44 @@ class SystemSecurityService {
     }
   }
 
-  /// Consulta as travas no backend (GET /api/v1/admin/security-settings)
+  /// Consulta pública (anônima) das travas efetivas (GET /api/v1/system/security-settings)
+  Future<PublicSecurityStatus> fetchPublicStatus() async {
+    try {
+      final response = await ApiClient.get(
+        ApiEndpoints.publicSecurityStatus,
+        requiresAuth: false,
+      );
+      final status = PublicSecurityStatus.fromJson(response);
+      settingsNotifier.value = status.toSystemSecuritySettings();
+      return status;
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('SystemSecurityService: Não foi possível obter status público de segurança: $e');
+      }
+      return PublicSecurityStatus(
+        maintenanceMode: current.maintenanceMode,
+        message: current.message,
+        isResultSubmissionLocked: current.isResultSubmissionLocked,
+        isTournamentRegistrationLocked: current.isTournamentRegistrationLocked,
+        isTournamentCreationLocked: current.isTournamentCreationLocked,
+        isDraftPicksLocked: current.isDraftPicksLocked,
+      );
+    }
+  }
+
+  /// Consulta administrativa das travas no backend (GET /api/v1/admin/security-settings, exclusivo SuperAdmin/RootOwner)
   Future<SystemSecuritySettings> fetchSettings() async {
     try {
       final response = await ApiClient.get(
-        ApiEndpoints.systemSecuritySettings,
-        requiresAuth: false,
+        ApiEndpoints.adminSecuritySettings,
+        requiresAuth: true,
       );
       final settings = SystemSecuritySettings.fromJson(response);
       settingsNotifier.value = settings;
       return settings;
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('SystemSecurityService: Não foi possível obter configurações de segurança: $e');
+        debugPrint('SystemSecurityService: Não foi possível obter configurações administrativas de segurança: $e');
       }
       return settingsNotifier.value;
     }
@@ -95,7 +120,7 @@ class SystemSecurityService {
   /// Atualiza as travas no backend (PUT /api/v1/admin/security-settings, exclusivo SuperAdmin)
   Future<SystemSecuritySettings> updateSettings(SystemSecuritySettings newSettings) async {
     final response = await ApiClient.put(
-      ApiEndpoints.systemSecuritySettings,
+      ApiEndpoints.adminSecuritySettings,
       body: newSettings.toJson(),
       requiresAuth: true,
     );

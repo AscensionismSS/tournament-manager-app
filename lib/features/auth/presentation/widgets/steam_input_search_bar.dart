@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 import '../../controllers/steam_link_controller.dart';
+import 'steam_help_trigger_button.dart';
 
 /// Barra de busca acoplada para entrada de SteamID ou Link de perfil.
 /// Integra o botão "VERIFICAR" (quando desbloqueada) ou "SOLICITAR TROCA" (quando bloqueada).
@@ -31,13 +32,25 @@ class SteamInputSearchBar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'STEAMID64 OU LINK DO PERFIL',
-          style: AppText.label.copyWith(
-            color: AppColors.onSurface.withValues(alpha: 0.8),
-            fontSize: 11.5,
-            letterSpacing: 0.5,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'STEAMID64 OU LINK DO PERFIL',
+                style: AppText.label.copyWith(
+                  color: AppColors.onSurface.withValues(alpha: 0.8),
+                  fontSize: 11.5,
+                  letterSpacing: 0.5,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (!isLocked) ...[
+              const SizedBox(width: 8),
+              const SteamHelpTriggerButton(),
+            ],
+          ],
         ),
         const SizedBox(height: 6),
         Container(

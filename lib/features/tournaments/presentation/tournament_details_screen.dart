@@ -206,11 +206,6 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                               context,
                               _controller,
                             ),
-                            onOpenDraftRoom: () =>
-                                TournamentActionDialogs.openDraftRoom(
-                              context,
-                              t,
-                            ),
                             onAdvanceToPlayoffs: () =>
                                 TournamentActionDialogs.advanceToPlayoffs(
                               context,
@@ -218,11 +213,6 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                             ),
                             onRevertToGroupStage: () =>
                                 TournamentActionDialogs.revertToGroupStage(
-                              context,
-                              _controller,
-                            ),
-                            onCancelTournament: () =>
-                                TournamentActionDialogs.cancelTournament(
                               context,
                               _controller,
                             ),

@@ -3,14 +3,14 @@ import 'package:flutter/services.dart';
 import '../../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../../core/theme/theme.dart';
 import '../../../../../core/utils/safe_url_launcher.dart';
-import '../../../../members/models/member_dto.dart';
+import '../../models/admin_member_dto.dart';
 import 'admin_member_role_badge.dart';
 
 /// Card Mobile oficial para membros no painel administrativo (usando AppCard).
 class AdminMemberMobileCard extends StatelessWidget {
-  final MemberDto member;
+  final AdminMemberDto member;
   final bool isProcessing;
-  final ValueChanged<MemberDto> onToggleStatus;
+  final ValueChanged<AdminMemberDto> onToggleStatus;
 
   const AdminMemberMobileCard({
     super.key,
@@ -68,40 +68,45 @@ class AdminMemberMobileCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 3),
-                      // E-mail da Conta (com cópia em um clique)
-                      InkWell(
-                        onTap: () {
-                          Clipboard.setData(ClipboardData(text: member.displayEmail));
-                          AppFeedback.showSuccess(
-                            context,
-                            message: 'E-mail copiado: ${member.displayEmail}',
-                          );
-                        },
-                        borderRadius: BorderRadius.circular(4),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                member.displayEmail,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textSecondary,
+                      if (member.hasEmail) ...[
+                        const SizedBox(height: 3),
+                        // E-mail da Conta (com cópia em um clique)
+                        InkWell(
+                          onTap: () {
+                            Clipboard.setData(ClipboardData(text: member.displayEmail));
+                            AppFeedback.showSuccess(
+                              context,
+                              message: 'E-mail copiado: ${member.displayEmail}',
+                            );
+                          },
+                          borderRadius: BorderRadius.circular(4),
+                          child: Tooltip(
+                            message: 'Clique para copiar o e-mail',
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    member.displayEmail,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.copy_rounded,
+                                  size: 11,
+                                  color: AppColors.textSecondary.withValues(alpha: 0.5),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 4),
-                            Icon(
-                              Icons.copy_rounded,
-                              size: 11,
-                              color: AppColors.textSecondary.withValues(alpha: 0.5),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),

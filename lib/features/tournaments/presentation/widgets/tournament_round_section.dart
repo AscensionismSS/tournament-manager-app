@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../core/theme/theme.dart';
-import '../../models/match_series_dto.dart';
+import '../../models/match_series_summary_dto.dart';
 import '../../models/tournament_dto.dart';
 import '../../models/tournament_team_dto.dart';
 import '../../../draft/models/draft_team_dto.dart';
@@ -15,13 +15,13 @@ class TournamentRoundSection extends StatelessWidget {
   final TournamentDto tournament;
   final int round;
   final String? title;
-  final List<MatchSeriesDto> roundMatches;
+  final List<MatchSeriesSummaryDto> roundMatches;
   final List<TournamentTeamDto>? byeTeams;
-  final void Function(MatchSeriesDto match)? onMatchTap;
+  final void Function(MatchSeriesSummaryDto match)? onMatchTap;
   final bool isAdmin;
-  final void Function(MatchSeriesDto match, int gameIndex)? onRecordResult;
-  final void Function(MatchSeriesDto match, int gameIndex)? onEditResult;
-  final void Function(MatchSeriesDto match)? onAdminManage;
+  final void Function(MatchSeriesSummaryDto match, int gameIndex)? onRecordResult;
+  final void Function(MatchSeriesSummaryDto match, int gameIndex)? onEditResult;
+  final void Function(MatchSeriesSummaryDto match)? onAdminManage;
   final List<DraftTeamDto>? draftTeams;
 
   const TournamentRoundSection({

@@ -1,3 +1,4 @@
+import '../../../../core/utils/tournament_input_rules.dart';
 import 'player_game_stats_dto.dart';
 
 /// DTO de um mapa individual dentro de uma série (Tournaments.Contracts/Matches/MatchGameDto).
@@ -91,13 +92,10 @@ class MatchGameDto {
     return false;
   }
 
-  /// Duração formatada em mm:ss
+  /// Duração formatada em MM:SS ou H:MM:SS
   String get formattedDuration {
     if (isWalkover) return 'W.O.';
-    if (durationSeconds <= 0) return '--:--';
-    final minutes = durationSeconds ~/ 60;
-    final seconds = durationSeconds % 60;
-    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+    return TournamentInputRules.formatGameDuration(durationSeconds);
   }
 
   /// Retorna os abates formatados

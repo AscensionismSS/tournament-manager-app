@@ -188,7 +188,7 @@ class RegisterInviteController extends ChangeNotifier {
         email: emailController.text.trim(),
         displayName: displayNameController.text.trim(),
         password: passwordController.text,
-        steamId: steamPreview?.effectiveSteamId ?? steamPreview?.steamId,
+        steamId: steamPreview?.steamId,
       );
 
       final responseJson = await ApiClient.post(

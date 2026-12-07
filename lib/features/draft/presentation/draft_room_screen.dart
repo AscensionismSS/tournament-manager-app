@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../core/network/api_client.dart';
-import '../../../../core/network/api_endpoints.dart';
+import '../../../core/models/system_security_settings.dart';
+import '../../../core/services/system_security_service.dart';
+import '../../../../core/network/api_client.dart' show ApiException;
 import '../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../core/storage/token_storage.dart';
 import '../../../../core/theme/theme.dart';
@@ -12,6 +13,7 @@ import '../controllers/draft_controller.dart';
 import '../models/draft_state_snapshot_dto.dart';
 import 'draft_starters_completed_dialog.dart';
 import 'widgets/draft_captains_phase_view.dart';
+import 'widgets/draft_completion_transition_overlay.dart';
 import 'widgets/draft_header_stepper.dart';
 import 'widgets/draft_order_selection_dialog.dart';
 import 'widgets/draft_starters_phase_view.dart';
@@ -37,6 +39,11 @@ class _DraftRoomScreenState extends State<DraftRoomScreen> {
   late final DraftController _draftController;
   bool _isLoadingTournament = false;
   String? _tournamentError;
+  bool _hasInitializedFirstSnapshot = false;
+  bool _canShowFirstTimeCompletionTransition = false;
+  bool _isShowingCompletionTransition = false;
+  bool _hasRedirectedOnCompletion = false;
+  bool _isStepActionInProgress = false;
 
   @override
   void initState() {
@@ -44,12 +51,72 @@ class _DraftRoomScreenState extends State<DraftRoomScreen> {
     TokenStorage.getUserProfile();
     _tournament = widget.initialTournament;
     _draftController = DraftController();
+    _draftController.addListener(_onDraftStateChanged);
 
     if (_tournament != null && _tournament!.draftSessionId != null) {
       _draftController.fetchSnapshot(_tournament!.draftSessionId!);
     } else {
       _loadTournamentAndDraft();
     }
+  }
+
+  void _onDraftStateChanged() {
+    if (!mounted) return;
+    final snap = _draftController.snapshot;
+    if (snap == null) return;
+
+    if (!_hasInitializedFirstSnapshot) {
+      _hasInitializedFirstSnapshot = true;
+      final tStatus = _tournament?.status;
+      final isTournamentAlreadyStarted =
+          tStatus == TournamentStatus.groupStage ||
+              tStatus == TournamentStatus.playoffs ||
+              tStatus == TournamentStatus.completed;
+      // Só habilita a transição de conclusão se o draft ainda NÃO estava concluído ao abrir a sala
+      _canShowFirstTimeCompletionTransition =
+          !snap.isCompleted && !isTournamentAlreadyStarted;
+    }
+
+    if (!snap.isCompleted) return;
+    if (_hasRedirectedOnCompletion || _isShowingCompletionTransition) return;
+
+    // Primeira transição para Completed nesta sessão: exibe apresentação das equipes
+    if (_canShowFirstTimeCompletionTransition) {
+      _canShowFirstTimeCompletionTransition = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            _hasRedirectedOnCompletion ||
+            _isShowingCompletionTransition) {
+          return;
+        }
+        setState(() {
+          _isShowingCompletionTransition = true;
+        });
+      });
+      return;
+    }
+
+    // Se um jogador comum abriu um draft já concluído anteriormente, redireciona direto
+    final canManage =
+        TokenStorage.profileNotifier.value?.canManageTournaments ?? false;
+    if (!canManage) {
+      _hasRedirectedOnCompletion = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        context.go('/tournaments/${widget.tournamentId}/teams');
+      });
+    }
+  }
+
+  void _finishCompletionTransition() {
+    if (!mounted || _hasRedirectedOnCompletion) return;
+    _hasRedirectedOnCompletion = true;
+    AppFeedback.showSuccess(
+      context,
+      message:
+          'Draft concluído com sucesso! Equipes consolidadas no campeonato.',
+    );
+    context.go('/tournaments/${widget.tournamentId}/teams$_adminQuerySuffix');
   }
 
   Future<void> _loadTournamentAndDraft() async {
@@ -59,14 +126,8 @@ class _DraftRoomScreenState extends State<DraftRoomScreen> {
     });
 
     try {
-      final response = await ApiClient.get(
-        ApiEndpoints.tournamentById(widget.tournamentId),
-      );
+      final t = await _draftController.fetchTournamentById(widget.tournamentId);
       if (!mounted) return;
-      final raw = response['data'] is Map<String, dynamic>
-          ? response['data'] as Map<String, dynamic>
-          : response;
-      final t = TournamentDto.fromJson(raw);
       setState(() {
         _tournament = t;
         _isLoadingTournament = false;
@@ -85,7 +146,8 @@ class _DraftRoomScreenState extends State<DraftRoomScreen> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _tournamentError = 'Não foi possível carregar os dados do campeonato.';
+          _tournamentError =
+              'Não foi possível carregar os dados do campeonato.';
           _isLoadingTournament = false;
         });
       }
@@ -94,6 +156,7 @@ class _DraftRoomScreenState extends State<DraftRoomScreen> {
 
   @override
   void dispose() {
+    _draftController.removeListener(_onDraftStateChanged);
     _draftController.dispose();
     super.dispose();
   }
@@ -105,7 +168,8 @@ class _DraftRoomScreenState extends State<DraftRoomScreen> {
   }
 
   void _onBack() {
-    context.go('/tournaments/${widget.tournamentId}/overview$_adminQuerySuffix');
+    context
+        .go('/tournaments/${widget.tournamentId}/overview$_adminQuerySuffix');
   }
 
   Future<void> _handleAdvanceToOrder() async {
@@ -139,7 +203,8 @@ class _DraftRoomScreenState extends State<DraftRoomScreen> {
     if (snapshot?.substitutingPlayerId != null) {
       AppFeedback.showWarning(
         context,
-        message: 'Cancele ou conclua a substituição ativa antes de encerrar o draft.',
+        message:
+            'Cancele ou conclua a substituição ativa antes de encerrar o draft.',
       );
       return;
     }
@@ -154,15 +219,21 @@ class _DraftRoomScreenState extends State<DraftRoomScreen> {
     );
 
     if (confirmed == true && mounted) {
-      final error = await _draftController.completeDraft(startTournament: true);
+      setState(() => _isStepActionInProgress = true);
+      final String? error;
+      try {
+        error = await _draftController.completeDraft(startTournament: true);
+      } finally {
+        if (mounted) {
+          setState(() => _isStepActionInProgress = false);
+        }
+      }
       if (!mounted) return;
       if (error == null) {
-        AppFeedback.showSuccess(
-          context,
-          message:
-              'Draft concluído com sucesso! Equipes consolidadas no campeonato.',
-        );
-        context.go('/tournaments/${widget.tournamentId}/teams$_adminQuerySuffix');
+        // Caso o listener de transição não tenha sido acionado (ex: fallback), redireciona direto
+        if (!_isShowingCompletionTransition && !_hasRedirectedOnCompletion) {
+          _finishCompletionTransition();
+        }
       } else {
         AppFeedback.showError(context, message: error);
       }
@@ -180,42 +251,71 @@ class _DraftRoomScreenState extends State<DraftRoomScreen> {
         size: AppButtonSize.small,
         variant: AppButtonVariant.primary,
         customColor: AppColors.dotaGold,
-        onPressed: () =>
-            context.go('/tournaments/${widget.tournamentId}/teams$_adminQuerySuffix'),
+        onPressed: () => context
+            .go('/tournaments/${widget.tournamentId}/teams$_adminQuerySuffix'),
       );
     }
 
     // Etapa 1 & 2: Definir ordem do Snake Draft
-    if ((snapshot.isSelectingCaptains && snapshot.allCaptainsAssigned) ||
-        snapshot.isCaptainOrderSelection) {
-      return AppButton(
-        text: 'DEFINIR ORDEM DO DRAFT',
-        icon: Icons.arrow_forward_rounded,
-        size: AppButtonSize.small,
-        variant: AppButtonVariant.primary,
-        isLoading: _draftController.isActionInProgress,
-        onPressed: _handleAdvanceToOrder,
+    if (snapshot.isSelectingCaptains || snapshot.isCaptainOrderSelection) {
+      return ValueListenableBuilder<SystemSecuritySettings>(
+        valueListenable: SystemSecurityService.instance.settingsNotifier,
+        builder: (context, security, _) {
+          final bool isDraftLocked = security.isDraftPicksLocked;
+          final bool canAdvance = snapshot.isCaptainOrderSelection ||
+              (snapshot.allCaptainsAssigned && snapshot.canStartDraft);
+
+          String? blockedReason;
+          if (isDraftLocked) {
+            blockedReason =
+                'O Draft está temporariamente bloqueado pela administração.';
+          } else if (!canAdvance) {
+            blockedReason = snapshot.minRequiredPlayers > 0
+                ? 'Selecione todos os ${snapshot.targetTeamCount} capitães e garanta o mínimo de ${snapshot.minRequiredPlayers} participantes no Draft.'
+                : 'Selecione todos os ${snapshot.targetTeamCount} capitães para avançar.';
+          }
+
+          return AppBlockedAction(
+            blockedReason: blockedReason,
+            child: AppButton(
+              text: 'DEFINIR ORDEM DO DRAFT',
+              icon: Icons.arrow_forward_rounded,
+              size: AppButtonSize.small,
+              variant: AppButtonVariant.primary,
+              isLoading: _isStepActionInProgress,
+              onPressed: blockedReason != null ? null : _handleAdvanceToOrder,
+            ),
+          );
+        },
       );
     }
 
     // Etapa 3: Titulares (Snake) -> Botão para avançar para Reservas
     if (snapshot.isDraftingStarters || snapshot.currentStepNumber == 3) {
-      final bool allPicked = snapshot.allStartersPicked;
+      final bool isSubstituting = snapshot.substitutingPlayerId != null;
+      final bool allPicked = snapshot.allStartersPicked && !isSubstituting;
+      final String? blockedReason = isSubstituting
+          ? 'Conclua ou cancele a substituição ativa antes de avançar.'
+          : null;
 
-      return AppButton(
-        text: 'AVANÇAR PARA RESERVAS',
-        icon: Icons.arrow_forward_rounded,
-        size: AppButtonSize.small,
-        variant: allPicked ? AppButtonVariant.primary : AppButtonVariant.secondary,
-        customColor: allPicked ? AppColors.dotaGold : null,
-        isLoading: _draftController.isActionInProgress,
-        onPressed: allPicked
-            ? () => DraftStartersCompletedDialog.show(
-                  context,
-                  controller: _draftController,
-                  snapshot: snapshot,
-                )
-            : null,
+      return AppBlockedAction(
+        blockedReason: blockedReason,
+        child: AppButton(
+          text: 'AVANÇAR PARA RESERVAS',
+          icon: Icons.arrow_forward_rounded,
+          size: AppButtonSize.small,
+          variant:
+              allPicked ? AppButtonVariant.primary : AppButtonVariant.secondary,
+          customColor: allPicked ? AppColors.dotaGold : null,
+          isLoading: _isStepActionInProgress,
+          onPressed: allPicked
+              ? () => DraftStartersCompletedDialog.show(
+                    context,
+                    controller: _draftController,
+                    snapshot: snapshot,
+                  )
+              : null,
+        ),
       );
     }
 
@@ -227,7 +327,7 @@ class _DraftRoomScreenState extends State<DraftRoomScreen> {
         size: AppButtonSize.small,
         variant: AppButtonVariant.primary,
         customColor: AppColors.dotaGold,
-        isLoading: _draftController.isActionInProgress,
+        isLoading: _isStepActionInProgress,
         onPressed: _handleCompleteDraft,
       );
     }
@@ -258,7 +358,8 @@ class _DraftRoomScreenState extends State<DraftRoomScreen> {
           return const Scaffold(
             backgroundColor: AppColors.background,
             body: Center(
-              child: AppLoadingState(message: 'Carregando dados do campeonato...'),
+              child:
+                  AppLoadingState(message: 'Carregando dados do campeonato...'),
             ),
           );
         }
@@ -286,7 +387,8 @@ class _DraftRoomScreenState extends State<DraftRoomScreen> {
               child: AppEmptyState(
                 icon: Icons.shuffle_rounded,
                 title: 'SESSÃO DE DRAFT NÃO ENCONTRADA',
-                message: 'Este campeonato não possui uma sessão de draft válida.',
+                message:
+                    'Este campeonato não possui uma sessão de draft válida.',
                 actionLabel: 'Voltar ao Campeonato',
                 onActionPressed: _onBack,
               ),
@@ -300,7 +402,8 @@ class _DraftRoomScreenState extends State<DraftRoomScreen> {
             child: AnimatedBuilder(
               animation: _draftController,
               builder: (context, _) {
-                if (_draftController.isLoading && _draftController.snapshot == null) {
+                if (_draftController.isLoading &&
+                    _draftController.snapshot == null) {
                   return const Center(
                     child: AppLoadingState(
                       message: 'Conectando à Sala de Draft em tempo real...',
@@ -310,14 +413,23 @@ class _DraftRoomScreenState extends State<DraftRoomScreen> {
 
                 if (_draftController.errorMessage != null &&
                     _draftController.snapshot == null) {
+                  final restricted = _draftController.isAccessRestricted;
                   return Center(
                     child: AppEmptyState(
-                      icon: Icons.error_outline_rounded,
-                      title: 'Erro ao carregar estado do Draft',
+                      icon: restricted
+                          ? Icons.lock_outline_rounded
+                          : Icons.error_outline_rounded,
+                      title: restricted
+                          ? 'DRAFT CONCLUÍDO'
+                          : 'Erro ao carregar estado do Draft',
                       message: _draftController.errorMessage!,
-                      actionLabel: 'Tentar Novamente',
-                      onActionPressed: () =>
-                          _draftController.fetchSnapshot(t.draftSessionId!),
+                      actionLabel:
+                          restricted ? 'Voltar às Equipes' : 'Tentar Novamente',
+                      onActionPressed: restricted
+                          ? () => context
+                              .go('/tournaments/${widget.tournamentId}/teams')
+                          : () =>
+                              _draftController.fetchSnapshot(t.draftSessionId!),
                     ),
                   );
                 }
@@ -333,52 +445,63 @@ class _DraftRoomScreenState extends State<DraftRoomScreen> {
                   );
                 }
 
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1800),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // 1. Barra de Navegação Superior da Sala de Draft
-                          _buildTopNavigationHeader(t, snapshot),
+                return Stack(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1800),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // 1. Barra de Navegação Superior da Sala de Draft
+                              _buildTopNavigationHeader(t, snapshot),
 
-                          const SizedBox(height: 12),
+                              const SizedBox(height: 12),
 
-                          // 2. Stepper das 4 Etapas com Ação Integrada de Avanço
-                          DraftHeaderStepper(
-                            currentStep: snapshot.currentStepNumber,
-                            stateLabel: snapshot.state,
-                            action: _buildStepAction(snapshot, canManage),
+                              // 2. Stepper das 4 Etapas com Ação Integrada de Avanço
+                              DraftHeaderStepper(
+                                currentStep: snapshot.currentStepNumber,
+                                stateLabel: snapshot.state,
+                                action: _buildStepAction(snapshot, canManage),
+                              ),
+
+                              const SizedBox(height: 14),
+
+                              // 3. Conteúdo Principal com Espaço Amplo (Teams Grid + Player Bucket)
+                              Expanded(
+                                child: (snapshot.currentStepNumber >= 3 ||
+                                        snapshot.isDraftingStarters ||
+                                        snapshot.isDraftingSubstitutes ||
+                                        snapshot.isCompleted)
+                                    ? DraftStartersPhaseView(
+                                        controller: _draftController,
+                                        snapshot: snapshot,
+                                        canManage: canManage,
+                                        isLockedByPlayoffs: t.status ==
+                                                TournamentStatus.playoffs ||
+                                            t.status ==
+                                                TournamentStatus.completed,
+                                      )
+                                    : DraftCaptainsPhaseView(
+                                        controller: _draftController,
+                                        snapshot: snapshot,
+                                        canManage: canManage,
+                                      ),
+                              ),
+                            ],
                           ),
-
-                          const SizedBox(height: 14),
-
-                          // 3. Conteúdo Principal com Espaço Amplo (Teams Grid + Player Bucket)
-                          Expanded(
-                            child: (snapshot.currentStepNumber >= 3 ||
-                                    snapshot.isDraftingStarters ||
-                                    snapshot.isDraftingSubstitutes ||
-                                    snapshot.isCompleted)
-                                ? DraftStartersPhaseView(
-                                    controller: _draftController,
-                                    snapshot: snapshot,
-                                    canManage: canManage,
-                                    isLockedByPlayoffs: t.status ==
-                                            TournamentStatus.playoffs ||
-                                        t.status == TournamentStatus.completed,
-                                  )
-                                : DraftCaptainsPhaseView(
-                                    controller: _draftController,
-                                    snapshot: snapshot,
-                                    canManage: canManage,
-                                  ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
+                    if (_isShowingCompletionTransition)
+                      DraftCompletionTransitionOverlay(
+                        tournamentName: t.name,
+                        teams: snapshot.teams,
+                        onFinished: _finishCompletionTransition,
+                      ),
+                  ],
                 );
               },
             ),
@@ -682,4 +805,3 @@ class _DraftRoomScreenState extends State<DraftRoomScreen> {
     );
   }
 }
-

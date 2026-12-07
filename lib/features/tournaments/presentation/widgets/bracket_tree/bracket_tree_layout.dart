@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import '../../../../../core/theme/theme.dart';
 import 'package:flutter/material.dart';
 import '../../../models/bracket_slot_dto.dart';
-import '../../../models/match_series_dto.dart';
+import '../../../models/match_series_summary_dto.dart';
 import 'bracket_tree_models.dart';
 
 /// Resultado do cálculo geométrico da árvore de chaveamento.
@@ -44,7 +44,7 @@ class BracketTreeLayoutEngine {
 
   BracketTreeLayoutResult computeLayout({
     required List<BracketSlotDto> slots,
-    required Map<String, MatchSeriesDto> matchesByCode,
+    required Map<String, MatchSeriesSummaryDto> matchesByCode,
     String? stageName,
   }) {
     if (slots.isEmpty) {
@@ -88,7 +88,7 @@ class BracketTreeLayoutEngine {
   /// - Extrema Direita: Grande Final no ponto médio vertical exato entre a Final da Upper e da Lower!
   BracketTreeLayoutResult _computeDoubleEliminationUnifiedLayout({
     required List<BracketSlotDto> slots,
-    required Map<String, MatchSeriesDto> matchesByCode,
+    required Map<String, MatchSeriesSummaryDto> matchesByCode,
   }) {
     final upperSlots = slots.where((s) => s.stage == 'Upper').toList();
     final lowerSlots =
@@ -297,7 +297,7 @@ class BracketTreeLayoutEngine {
   /// Layout para uma única árvore/etapa
   BracketTreeLayoutResult _computeSingleTreeLayout({
     required List<BracketSlotDto> slots,
-    required Map<String, MatchSeriesDto> matchesByCode,
+    required Map<String, MatchSeriesSummaryDto> matchesByCode,
     String? stageName,
     double offsetY = 0.0,
   }) {

@@ -75,14 +75,11 @@ class ApiEndpoints {
   static String get authRegisterInvite => '$baseUrl/auth/register-invite';
   static String get authMe => '$baseUrl/auth/me';
   static String get authUpdateRoles => '$baseUrl/auth/roles';
-  static String get authForgotPassword => '$baseUrl/auth/forgot-password';
-  static String get authResetPassword => '$baseUrl/auth/reset-password';
-  static String get authForgotLogin => '$baseUrl/auth/forgot-login';
-  static String authRecoverLogin(String token) =>
-      '$baseUrl/auth/recover-login?token=${Uri.encodeComponent(token)}';
   static String get authRecoveryRequests => '$baseUrl/auth/recovery-requests';
   static String approveRecoveryRequest(String id) => '$baseUrl/auth/recovery-requests/$id/approve-steam';
   static String rejectRecoveryRequest(String id) => '$baseUrl/auth/recovery-requests/$id/reject-steam';
+  static String get authTwitch => '$baseUrl/auth/twitch';
+  static String adminClearUserTwitch(String userId) => '$baseUrl/auth/users/$userId/twitch';
 
   // ==========================================
   // 2. Integração Steam (Steam Identity)
@@ -90,18 +87,29 @@ class ApiEndpoints {
   static String previewSteam(String identifier) =>
       '$baseUrl/auth/preview-steam?identifier=${Uri.encodeComponent(identifier.trim())}';
   static String get linkSteam => '$baseUrl/auth/link-steam';
-  static String unlockSteamUser(String userId) => '$baseUrl/auth/users/$userId/unlock-steam';
   static String get requestSteamUnlock => '$baseUrl/auth/request-steam-unlock';
 
   // ==========================================
   // 3. Usuários e Membros (Users / Members)
   // ==========================================
   static String get usersList => '$baseUrl/users';
-  static String get membersList => '$baseUrl/members';
-  static String userById(String id) => '$baseUrl/users/$id';
-  static String updateUserStatus(String userId) => '$baseUrl/users/$userId/status';
 
   static String members({
+    String? search,
+    String? role,
+    bool? hasSteam,
+  }) {
+    final params = <String, String>{};
+    if (search != null && search.trim().isNotEmpty) params['search'] = search.trim();
+    if (role != null && role.trim().isNotEmpty) params['role'] = role.trim();
+    if (hasSteam != null) params['hasSteam'] = hasSteam.toString();
+
+    if (params.isEmpty) return '$baseUrl/members';
+    final query = params.entries.map((e) => '${e.key}=${Uri.encodeComponent(e.value)}').join('&');
+    return '$baseUrl/members?$query';
+  }
+
+  static String adminMembers({
     String? search,
     String? role,
     bool? hasSteam,
@@ -112,11 +120,13 @@ class ApiEndpoints {
     if (role != null && role.trim().isNotEmpty) params['role'] = role.trim();
     if (hasSteam != null) params['hasSteam'] = hasSteam.toString();
     if (isActive != null) params['isActive'] = isActive.toString();
-
-    if (params.isEmpty) return '$baseUrl/members';
+    if (params.isEmpty) return '$baseUrl/admin/members';
     final query = params.entries.map((e) => '${e.key}=${Uri.encodeComponent(e.value)}').join('&');
-    return '$baseUrl/members?$query';
+    return '$baseUrl/admin/members?$query';
   }
+
+  static String updateAdminMemberStatus(String userId) =>
+      '$baseUrl/admin/members/$userId/status';
 
   // ==========================================
   // 3. Torneios (TournamentsController)
@@ -140,15 +150,10 @@ class ApiEndpoints {
   static String tournamentUnlockResults(String id) =>
       '$baseUrl/tournaments/$id/results/unlock';
   static String tournamentStart(String id) => '$baseUrl/tournaments/$id/start';
-  static String tournamentCancel(String id) => '$baseUrl/tournaments/$id/cancel';
   static String tournamentAdvanceToPlayoffs(String id) =>
       '$baseUrl/tournaments/$id/playoffs/generate';
   static String tournamentRevertToGroupStage(String id) =>
       '$baseUrl/tournaments/$id/playoffs/revert';
-  static String tournamentSync(String id, {int? knownVersion}) =>
-      knownVersion != null
-          ? '$baseUrl/tournaments/$id/sync?knownVersion=$knownVersion'
-          : '$baseUrl/tournaments/$id/sync';
   static String get tournamentEventsGlobal => '$baseUrl/tournaments/events';
   static String tournamentEventsById(String id) => '$baseUrl/tournaments/$id/events';
 
@@ -157,13 +162,19 @@ class ApiEndpoints {
   // ==========================================
   static String draftSnapshot(String draftSessionId) => '$baseUrl/draft/$draftSessionId';
   static String draftPool(String draftSessionId) => '$baseUrl/draft/$draftSessionId/pool';
+  static String draftPoolPlayer(
+    String draftSessionId,
+    String playerId, {
+    int? expectedVersion,
+  }) =>
+      expectedVersion != null
+          ? '$baseUrl/draft/$draftSessionId/pool/$playerId?expectedVersion=$expectedVersion'
+          : '$baseUrl/draft/$draftSessionId/pool/$playerId';
   static String draftLatePlayer(String draftSessionId) =>
       '$baseUrl/draft/$draftSessionId/late-players';
   static String draftCaptain(String draftSessionId) => '$baseUrl/draft/$draftSessionId/captain';
   static String draftRemoveCaptain(String draftSessionId, String teamId, int expectedVersion) =>
       '$baseUrl/draft/$draftSessionId/captain/$teamId?expectedVersion=$expectedVersion';
-  static String draftAdvanceToOrderSelection(String draftSessionId) =>
-      '$baseUrl/draft/$draftSessionId/advance-to-order-selection';
   static String draftFinalizeOrder(String draftSessionId) =>
       '$baseUrl/draft/$draftSessionId/finalize-order';
   static String draftRenameTeam(String draftSessionId) =>
@@ -194,7 +205,6 @@ class ApiEndpoints {
   static String matchManualResult(String id) => '$baseUrl/matches/$id/result/manual';
   static String matchWalkoverResult(String id) => '$baseUrl/matches/$id/result/walkover';
   static String matchReplay(String id) => '$baseUrl/matches/$id/replay';
-  static String matchReplayResult(String id) => '$baseUrl/matches/$id/replay/result';
   static String matchGame(String id, int gameNumber) => '$baseUrl/matches/$id/games/$gameNumber';
   static String matchGameReplay(String id, int gameNumber) => '$baseUrl/matches/$id/games/$gameNumber/replay';
   static String matchGameWalkover(String id, int gameNumber) => '$baseUrl/matches/$id/games/$gameNumber/walkover';
@@ -218,13 +228,66 @@ class ApiEndpoints {
   // ==========================================
   // 8. Segurança e Travas Globais (AdminSecuritySettingsController)
   // ==========================================
-  static String get systemSecuritySettings => '$baseUrl/admin/security-settings';
-  static String get publicSecuritySettings => '$baseUrl/system/security-settings';
+  static String get publicSecurityStatus => '$baseUrl/system/security-settings';
+  static String get adminSecuritySettings => '$baseUrl/admin/security-settings';
 
   // ==========================================
   // 9. Cenário Pro (ProMatchesController)
   // ==========================================
   static String get proMatchesOverview => '$baseUrl/pro-matches';
+
+  // ==========================================
+  // 10. Estatísticas e Perfil de Jogador (PlayersController)
+  // ==========================================
+  static String playerStats(String nick, {String? tournamentId}) {
+    final safeNick = Uri.encodeComponent(nick.trim());
+    if (tournamentId != null && tournamentId.trim().isNotEmpty) {
+      return '$baseUrl/players/$safeNick/stats?tournamentId=${Uri.encodeComponent(tournamentId.trim())}';
+    }
+    return '$baseUrl/players/$safeNick/stats';
+  }
+
+  static String playerTitles(String nick) {
+    final safeNick = Uri.encodeComponent(nick.trim());
+    return '$baseUrl/players/$safeNick/titles';
+  }
+
+  static String playerMatches(
+    String nick, {
+    String? tournamentId,
+    int? heroId,
+    String? result,
+    bool includeWalkovers = false,
+    bool includeManual = false,
+    int page = 1,
+    int pageSize = 5,
+  }) {
+    final safeNick = Uri.encodeComponent(nick.trim());
+    final params = <String, String>{
+      'includeWalkovers': includeWalkovers.toString(),
+      'includeManual': includeManual.toString(),
+      'page': page.toString(),
+      'pageSize': pageSize.toString(),
+    };
+    if (tournamentId != null && tournamentId.trim().isNotEmpty) {
+      params['tournamentId'] = tournamentId.trim();
+    }
+    if (heroId != null && heroId > 0) {
+      params['heroId'] = heroId.toString();
+    }
+    if (result != null && result.trim().isNotEmpty && result.trim().toLowerCase() != 'all') {
+      params['result'] = result.trim();
+    }
+    final query = params.entries
+        .map((e) => '${e.key}=${Uri.encodeComponent(e.value)}')
+        .join('&');
+    return '$baseUrl/players/$safeNick/matches?$query';
+  }
+
+  // ==========================================
+  // 11. Tsurus Live (TsurusLiveController)
+  // ==========================================
+  static String get tsurusLiveOverview => '$baseUrl/live';
 }
 
 

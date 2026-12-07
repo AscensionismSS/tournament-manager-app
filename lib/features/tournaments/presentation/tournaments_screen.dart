@@ -2,15 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/shared_widgets/shared_widgets.dart';
 import '../../../core/theme/theme.dart';
-import '../models/tournament_dto.dart';
 import '../controllers/tournaments_controller.dart';
+import '../models/tournament_status.dart';
+import '../models/tournament_summary_dto.dart';
 import 'widgets/tournaments_filter_bar.dart';
 
 /// Tela oficial de Torneios do Modo Jogador (SRP & Dumb UI).
-/// Lista os campeonatos em cards ([AppTournamentCard]) com barra de busca e filtros
-/// de Inscrições Abertas/Fechadas e Fases do Torneio.
-/// - Barra de busca e filtros fixa (Sticky Header) no topo com sombra dinâmica.
-/// - Container centralizado ergonômico (`maxWidth: 1380`) padronizado via [AppPageLayout].
+/// Lista os campeonatos em cards ([AppTournamentCard]) organizados por abas
+/// (Em Andamento, Inscrições Abertas, Concluídos, Todos) com busca e sub-filtro de fase.
 class TournamentsScreen extends StatefulWidget {
   const TournamentsScreen({super.key});
 
@@ -50,34 +49,23 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
     super.dispose();
   }
 
-  void _onOpenTournament(TournamentDto tournament) {
-    context.go('/tournaments/${tournament.id}/overview', extra: tournament);
+  void _onOpenTournament(TournamentSummaryDto tournament) {
+    context.go('/tournaments/${tournament.id}/overview');
   }
 
   @override
   Widget build(BuildContext context) {
-    final double screenWidth = MediaQuery.sizeOf(context).width;
-    final bool isMobile = screenWidth < 620;
     final double horizontalPadding = AppPageLayout.horizontalPadding(context);
-    final double cardHeight = isMobile ? 260.0 : 168.0;
-
-    // Card estendido em lista ocupando a largura total (dentro do limite ergonômico de 1380px)
-    const int crossAxisCount = 1;
-    const double crossAxisSpacing = 0.0;
-    const double mainAxisSpacing = 14.0;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       body: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
-          final openTournaments = _controller.openRegistrationTournaments;
-          final closedTournaments = _controller.closedRegistrationTournaments;
-
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. Barra de Busca e Filtros Fixa no Topo (Sticky Header Canônico)
+              // 1. Barra de Busca, Abas e Sub-filtro Fixa no Topo (Sticky Header Canônico)
               AppPageStickyBar(
                 isScrolled: _isScrolled,
                 horizontalPadding: horizontalPadding,
@@ -93,124 +81,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                   child: CustomScrollView(
                     controller: _scrollController,
                     physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      // Estados de Loading / Erro / Vazio
-                      if (_controller.isLoading && _controller.tournaments.isEmpty)
-                        const SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Center(
-                            child: AppLoadingState(
-                              message: 'Carregando campeonatos da arena...',
-                            ),
-                          ),
-                        )
-                      else if (_controller.errorMessage != null &&
-                          _controller.tournaments.isEmpty)
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Center(
-                            child: AppEmptyState(
-                              icon: Icons.error_outline_rounded,
-                              title: 'Não foi possível carregar',
-                              message: _controller.errorMessage!,
-                              actionLabel: 'Tentar Novamente',
-                              onActionPressed: _controller.fetchTournaments,
-                            ),
-                          ),
-                        )
-                      else if (_controller.filteredTournaments.isEmpty)
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Center(
-                            child: AppEmptyState(
-                              icon: Icons.emoji_events_outlined,
-                              title: _controller.hasActiveFilters
-                                  ? 'Nenhum Campeonato Encontrado'
-                                  : 'Nenhum Campeonato Disponível',
-                              message: _controller.hasActiveFilters
-                                  ? 'Nenhum torneio corresponde aos filtros de inscrição ou busca informados.'
-                                  : 'Ainda não há campeonatos publicados na arena competitiva.',
-                              actionLabel:
-                                  _controller.hasActiveFilters ? 'Limpar Filtros' : null,
-                              onActionPressed: _controller.hasActiveFilters
-                                  ? _controller.clearFilters
-                                  : null,
-                            ),
-                          ),
-                        )
-                      else ...[
-                        // 3. Seção de Campeonatos com Inscrições Abertas
-                        if (openTournaments.isNotEmpty) ...[
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                horizontalPadding,
-                                18,
-                                horizontalPadding,
-                                14,
-                              ),
-                              child: AppSectionHeader(
-                                title: 'INSCRIÇÕES ABERTAS',
-                                countLabel:
-                                    '${openTournaments.length} ${openTournaments.length == 1 ? "aberto" : "abertos"}',
-                              ),
-                            ),
-                          ),
-                          _buildTournamentsSliver(
-                            items: openTournaments,
-                            crossAxisCount: crossAxisCount,
-                            cardHeight: cardHeight,
-                            crossAxisSpacing: crossAxisSpacing,
-                            mainAxisSpacing: mainAxisSpacing,
-                            horizontalPadding: horizontalPadding,
-                            bottomPadding: closedTournaments.isNotEmpty ? 12 : 32,
-                          ),
-                        ],
-
-                        // Divisória estética entre Inscrições Abertas e Fechadas
-                        if (openTournaments.isNotEmpty && closedTournaments.isNotEmpty)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                horizontalPadding,
-                                10,
-                                horizontalPadding,
-                                20,
-                              ),
-                              child: const AppDivider.neon(),
-                            ),
-                          ),
-
-                        // 4. Seção de Campeonatos com Inscrições Fechadas (Em Andamento / Concluídos)
-                        if (closedTournaments.isNotEmpty) ...[
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                horizontalPadding,
-                                openTournaments.isNotEmpty ? 4 : 18,
-                                horizontalPadding,
-                                14,
-                              ),
-                              child: AppSectionHeader(
-                                title:
-                                    'INSCRIÇÕES FECHADAS / EM ANDAMENTO & CONCLUÍDOS',
-                                countLabel:
-                                    '${closedTournaments.length} ${closedTournaments.length == 1 ? "torneio" : "torneios"}',
-                              ),
-                            ),
-                          ),
-                          _buildTournamentsSliver(
-                            items: closedTournaments,
-                            crossAxisCount: crossAxisCount,
-                            cardHeight: cardHeight,
-                            crossAxisSpacing: crossAxisSpacing,
-                            mainAxisSpacing: mainAxisSpacing,
-                            horizontalPadding: horizontalPadding,
-                            bottomPadding: 32,
-                          ),
-                        ],
-                      ],
-                    ],
+                    slivers: _buildBodySlivers(horizontalPadding),
                   ),
                 ),
               ),
@@ -221,12 +92,157 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
     );
   }
 
+  List<Widget> _buildBodySlivers(double horizontalPadding) {
+    if (_controller.isLoading && _controller.tournaments.isEmpty) {
+      return const [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: AppLoadingState(
+              message: 'Carregando campeonatos da arena...',
+            ),
+          ),
+        ),
+      ];
+    }
+
+    if (_controller.errorMessage != null && _controller.tournaments.isEmpty) {
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: AppEmptyState(
+              icon: Icons.error_outline_rounded,
+              title: 'Não foi possível carregar',
+              message: _controller.errorMessage!,
+              actionLabel: 'Tentar Novamente',
+              onActionPressed: _controller.fetchTournaments,
+            ),
+          ),
+        ),
+      ];
+    }
+
+    if (_controller.filteredTournaments.isEmpty) {
+      return [_buildEmptySliver()];
+    }
+
+    if (_controller.selectedTab == TournamentListTab.all) {
+      return _buildAllTabSections(horizontalPadding);
+    }
+
+    return [
+      const SliverToBoxAdapter(
+        child: SizedBox(height: 18),
+      ),
+      _buildTournamentsSliver(
+        items: _controller.filteredTournaments,
+        horizontalPadding: horizontalPadding,
+        bottomPadding: 32,
+      ),
+    ];
+  }
+
+  Widget _buildEmptySliver() {
+    final tab = _controller.selectedTab;
+    final bool hasFilters = _controller.hasActiveFilters;
+    final bool canResetToAll = !hasFilters && tab != TournamentListTab.all;
+
+    return SliverFillRemaining(
+      hasScrollBody: false,
+      child: Center(
+        child: AppEmptyState(
+          icon: Icons.emoji_events_outlined,
+          title: hasFilters ? 'Nenhum Campeonato Encontrado' : tab.emptyTitle,
+          message: hasFilters
+              ? 'Nenhum torneio corresponde aos filtros ou busca informados.'
+              : tab.emptyMessage,
+          actionLabel: hasFilters
+              ? 'Limpar Filtros'
+              : (canResetToAll ? 'Ver Todos' : null),
+          onActionPressed: hasFilters
+              ? _controller.clearFilters
+              : (canResetToAll ? _controller.resetToAll : null),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildAllTabSections(double horizontalPadding) {
+    final sections = <({String title, List<TournamentSummaryDto> items})>[
+      if (_controller.inProgressTournaments.isNotEmpty)
+        (
+          title: TournamentListTab.inProgress.sectionTitle,
+          items: _controller.inProgressTournaments,
+        ),
+      if (_controller.openRegistrationTournaments.isNotEmpty)
+        (
+          title: TournamentListTab.registrationOpen.sectionTitle,
+          items: _controller.openRegistrationTournaments,
+        ),
+      if (_controller.finishedTournaments.isNotEmpty)
+        (
+          title: TournamentListTab.completed.sectionTitle,
+          items: _controller.finishedTournaments,
+        ),
+    ];
+
+    final slivers = <Widget>[];
+    for (int i = 0; i < sections.length; i++) {
+      final section = sections[i];
+      final bool isFirst = i == 0;
+      final bool isLast = i == sections.length - 1;
+
+      if (!isFirst) {
+        slivers.add(
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPadding,
+                10,
+                horizontalPadding,
+                20,
+              ),
+              child: const AppDivider.neon(),
+            ),
+          ),
+        );
+      }
+
+      slivers.add(
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              horizontalPadding,
+              isFirst ? 18 : 4,
+              horizontalPadding,
+              14,
+            ),
+            child: AppSectionHeader(
+              title: section.title,
+              countLabel: _countLabel(section.items.length),
+            ),
+          ),
+        ),
+      );
+
+      slivers.add(
+        _buildTournamentsSliver(
+          items: section.items,
+          horizontalPadding: horizontalPadding,
+          bottomPadding: isLast ? 32 : 12,
+        ),
+      );
+    }
+
+    return slivers;
+  }
+
+  String _countLabel(int count) =>
+      '$count ${count == 1 ? "torneio" : "torneios"}';
+
   Widget _buildTournamentsSliver({
-    required List<TournamentDto> items,
-    required int crossAxisCount,
-    required double cardHeight,
-    required double crossAxisSpacing,
-    required double mainAxisSpacing,
+    required List<TournamentSummaryDto> items,
     required double horizontalPadding,
     required double bottomPadding,
   }) {
@@ -237,41 +253,21 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
         horizontalPadding,
         bottomPadding,
       ),
-      sliver: crossAxisCount == 1
-          ? SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final tournament = items[index];
-                  return Padding(
-                    padding: EdgeInsets.only(bottom: mainAxisSpacing),
-                    child: AppTournamentCard(
-                      tournament: tournament,
-                      onTap: () => _onOpenTournament(tournament),
-                    ),
-                  );
-                },
-                childCount: items.length,
+      sliver: SliverList(
+        delegate: SliverChildBuilderDelegate(
+          (context, index) {
+            final tournament = items[index];
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 14.0),
+              child: AppTournamentCard(
+                tournament: tournament,
+                onTap: () => _onOpenTournament(tournament),
               ),
-            )
-          : SliverGrid(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: crossAxisCount,
-                mainAxisExtent: cardHeight,
-                crossAxisSpacing: crossAxisSpacing,
-                mainAxisSpacing: mainAxisSpacing,
-              ),
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final tournament = items[index];
-                  return AppTournamentCard(
-                    tournament: tournament,
-                    onTap: () => _onOpenTournament(tournament),
-                  );
-                },
-                childCount: items.length,
-              ),
-            ),
+            );
+          },
+          childCount: items.length,
+        ),
+      ),
     );
   }
 }
-

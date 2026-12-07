@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import '../../features/tournaments/models/tournament_dto.dart';
+import '../../features/tournaments/models/tournament_summary_dto.dart';
 import '../theme/theme.dart';
 import 'app_badge.dart';
 
 /// Banner da lateral esquerda do [AppTournamentCard] em proporção widescreen (ou topo no mobile).
 class TournamentCardBanner extends StatelessWidget {
-  final TournamentDto tournament;
+  final TournamentSummaryDto tournament;
   final double width;
   final bool isVertical;
 
@@ -18,8 +18,6 @@ class TournamentCardBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isOpen = tournament.isRegistrationOpen;
-
     return Container(
       width: width,
       height: double.infinity,
@@ -48,7 +46,7 @@ class TournamentCardBanner extends StatelessWidget {
               cacheWidth: 640,
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) =>
-                  _buildFallbackBanner(isOpen),
+                  _buildFallbackBanner(),
             ),
             // Vinheta escura sutil nas bordas para realce visual
             Container(
@@ -66,22 +64,22 @@ class TournamentCardBanner extends StatelessWidget {
               ),
             ),
           ] else
-            _buildFallbackBanner(isOpen),
+            _buildFallbackBanner(),
         ],
       ),
     );
   }
 
-  Widget _buildFallbackBanner(bool isOpen) {
+  Widget _buildFallbackBanner() {
     return Stack(
       fit: StackFit.expand,
       children: [
         Container(
-          color: Colors.white,
+          color: AppColors.surfaceHighlight,
           child: Image.asset(
-            'assets/images/company_logo.jpg',
-            fit: isVertical ? BoxFit.contain : BoxFit.cover,
-            cacheWidth: 640,
+            'assets/images/default_tournament_banner.png',
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.high,
             errorBuilder: (context, error, stackTrace) => Container(
               color: AppColors.canvasSurface,
             ),
@@ -109,7 +107,7 @@ class TournamentCardBanner extends StatelessWidget {
 
 /// Conteúdo estendido da lateral direita do [AppTournamentCard].
 class TournamentCardContent extends StatelessWidget {
-  final TournamentDto tournament;
+  final TournamentSummaryDto tournament;
   final bool isHovered;
 
   const TournamentCardContent({
@@ -207,11 +205,17 @@ class TournamentCardContent extends StatelessWidget {
                   ),
                   const SizedBox(width: 14),
                   // Sinalizador Único Oficial alinhado estritamente ao canto superior direito
-                  AppBadge.dot(
-                    label: t.bannerPrimaryStatusLabel,
-                    customColor: t.bannerPrimaryStatusColor,
-                    height: 24,
-                    fontSize: 10.5,
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.background.withValues(alpha: 0.82),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: AppBadge.dot(
+                      label: t.bannerPrimaryStatusLabel,
+                      customColor: t.bannerPrimaryStatusColor,
+                      height: 24,
+                      fontSize: 10.5,
+                    ),
                   ),
                 ],
               ),
@@ -274,7 +278,7 @@ class TournamentCardContent extends StatelessWidget {
   }
 
   static Widget buildCtaButtonStatic(
-    TournamentDto t, {
+    TournamentSummaryDto t, {
     required bool isHovered,
     double size = 24.0,
   }) {
@@ -330,7 +334,7 @@ class TournamentCardContent extends StatelessWidget {
     );
   }
 
-  Widget _buildSlotsProgress(TournamentDto t, bool isOpen) {
+  Widget _buildSlotsProgress(TournamentSummaryDto t, bool isOpen) {
     final progressColor = isOpen ? AppColors.dotaGold : AppColors.primaryNeon;
 
     return Column(
@@ -359,10 +363,10 @@ class TournamentCardContent extends StatelessWidget {
               ],
             ),
             const SizedBox(width: 8),
-            const Spacer(),
-            Flexible(
+            Expanded(
               child: Text(
                 t.slotsSummaryLabel,
+                textAlign: TextAlign.end,
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
@@ -394,7 +398,7 @@ class TournamentCardContent extends StatelessWidget {
 
 /// Conteúdo adaptado para telas mobile e estreitas (< 620px), eliminando todo e qualquer overflow.
 class TournamentCardMobileContent extends StatelessWidget {
-  final TournamentDto tournament;
+  final TournamentSummaryDto tournament;
   final bool isHovered;
 
   const TournamentCardMobileContent({

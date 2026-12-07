@@ -44,6 +44,7 @@ class SteamConfigDialog extends StatefulWidget {
 
 class _SteamConfigDialogState extends State<SteamConfigDialog> {
   late final SteamLinkController _controller;
+  DateTime? _lastSteamUnlockedHandledAt;
 
   @override
   void initState() {
@@ -72,6 +73,13 @@ class _SteamConfigDialogState extends State<SteamConfigDialog> {
 
   void _onSteamUnlockedReceived(dynamic data) {
     if (!mounted) return;
+    final now = DateTime.now();
+    if (_lastSteamUnlockedHandledAt != null &&
+        now.difference(_lastSteamUnlockedHandledAt!) <
+            const Duration(seconds: 2)) {
+      return;
+    }
+    _lastSteamUnlockedHandledAt = now;
     _controller.handleSteamUnlocked(data);
     AppFeedback.showSuccess(
       context,

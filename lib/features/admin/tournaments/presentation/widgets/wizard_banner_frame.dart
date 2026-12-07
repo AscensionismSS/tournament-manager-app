@@ -133,142 +133,128 @@ class WizardBannerFrame extends StatelessWidget {
                     fit: BoxFit.cover,
                   )
                 else
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          AppColors.surfaceHighlight.withValues(alpha: 0.8),
-                          AppColors.surface,
-                          AppColors.background,
-                        ],
-                      ),
-                    ),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Positioned(
-                          right: -15,
-                          top: -15,
-                          bottom: -15,
-                          width: 240,
-                          child: Opacity(
-                            opacity: 0.22,
-                            child: Image.asset(
-                              'assets/images/company_logo.jpg',
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                            ),
-                          ),
-                        ),
-                      ],
+                  Image.asset(
+                    'assets/images/default_tournament_banner.png',
+                    fit: BoxFit.cover,
+                    filterQuality: FilterQuality.high,
+                    errorBuilder: (_, __, ___) => Container(
+                      color: AppColors.surfaceHighlight,
                     ),
                   ),
 
-                // Gradiente de Escurecimento Cinematográfico
+                // Gradiente sutil (mais leve quando há arte personalizada para não poluir o preview)
                 Positioned.fill(
                   child: Container(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.bottomCenter,
                         end: Alignment.topCenter,
-                        colors: [
-                          Colors.black.withValues(alpha: 0.90),
-                          Colors.black.withValues(alpha: 0.40),
-                          Colors.black.withValues(alpha: 0.15),
-                        ],
+                        colors: hasCustomBanner
+                            ? [
+                                Colors.black.withValues(alpha: 0.35),
+                                Colors.transparent,
+                                Colors.black.withValues(alpha: 0.15),
+                              ]
+                            : [
+                                Colors.black.withValues(alpha: 0.65),
+                                Colors.black.withValues(alpha: 0.20),
+                                Colors.black.withValues(alpha: 0.15),
+                              ],
                       ),
                     ),
                   ),
                 ),
 
-                // Overlay Dinâmico do Nome do Campeonato
-                Positioned.fill(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            AppBadge(
-                              label: hasCustomBanner ? 'ARTE PERSONALIZADA' : 'BANNER OFICIAL TSURUS',
-                              variant: hasCustomBanner ? AppBadgeVariant.primary : AppBadgeVariant.neutral,
-                              fontSize: 10,
-                              height: 22,
-                            ),
-                          ],
-                        ),
+                // Overlay apenas no banner padrão (arte personalizada fica 100% limpa no preview)
+                if (!hasCustomBanner)
+                  Positioned.fill(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Row(
+                            children: [
+                              AppBadge(
+                                label: 'BANNER OFICIAL TSURUS',
+                                variant: AppBadgeVariant.neutral,
+                                fontSize: 10,
+                                height: 22,
+                              ),
+                            ],
+                          ),
+                          ValueListenableBuilder<TextEditingValue>(
+                            valueListenable: nameController,
+                            builder: (context, value, _) {
+                              final typedName = value.text.trim();
+                              final displayName =
+                                  typedName.isEmpty ? 'NOME DO CAMPEONATO' : typedName;
+                              final isPlaceholder = typedName.isEmpty;
 
-                        ValueListenableBuilder<TextEditingValue>(
-                          valueListenable: nameController,
-                          builder: (context, value, _) {
-                            final typedName = value.text.trim();
-                            final displayName = typedName.isEmpty ? 'NOME DO CAMPEONATO' : typedName;
-                            final isPlaceholder = typedName.isEmpty;
-
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
                                     displayName.toUpperCase(),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.8,
-                                    color: isPlaceholder
-                                        ? Colors.white.withValues(alpha: 0.5)
-                                        : Colors.white,
-                                    fontStyle: isPlaceholder ? FontStyle.italic : FontStyle.normal,
-                                    shadows: [
-                                      Shadow(
-                                        color: Colors.black.withValues(alpha: 0.95),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                      if (!isPlaceholder)
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.8,
+                                      color: isPlaceholder
+                                          ? Colors.white.withValues(alpha: 0.5)
+                                          : Colors.white,
+                                      fontStyle: isPlaceholder
+                                          ? FontStyle.italic
+                                          : FontStyle.normal,
+                                      shadows: [
                                         Shadow(
-                                          color: AppColors.primaryNeon.withValues(alpha: 0.4),
-                                          blurRadius: 8,
+                                          color: Colors.black.withValues(alpha: 0.95),
+                                          blurRadius: 10,
+                                          offset: const Offset(0, 2),
                                         ),
+                                        if (!isPlaceholder)
+                                          Shadow(
+                                            color: AppColors.primaryNeon
+                                                .withValues(alpha: 0.4),
+                                            blurRadius: 8,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.military_tech_rounded,
+                                        size: 14,
+                                        color: AppColors.dotaGold,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '${state.teamCount} Equipes • Tsurus Arena Championship',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.dotaGoldLight,
+                                          shadows: [
+                                            Shadow(color: Colors.black, blurRadius: 4),
+                                          ],
+                                        ),
+                                      ),
                                     ],
                                   ),
-                                ),
-                                const SizedBox(height: 3),
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.military_tech_rounded,
-                                      size: 14,
-                                      color: AppColors.dotaGold,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      '${state.teamCount} Equipes • Tsurus Arena Championship',
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.dotaGoldLight,
-                                        shadows: [
-                                          Shadow(color: Colors.black, blurRadius: 4),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                      ],
+                                ],
+                              );
+                            },
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
@@ -350,7 +336,7 @@ class WizardBannerFrame extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: RichText(
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     text: const TextSpan(
                       style: TextStyle(
@@ -358,9 +344,9 @@ class WizardBannerFrame extends StatelessWidget {
                         color: AppColors.textSecondary,
                       ),
                       children: [
-                        TextSpan(text: 'Dimensões ideais da moldura: '),
+                        TextSpan(text: 'Ideal: '),
                         TextSpan(
-                          text: '1920×360 px',
+                          text: '1920×600 px',
                           style: TextStyle(
                             color: AppColors.dotaGoldLight,
                             fontWeight: FontWeight.w700,
@@ -368,7 +354,7 @@ class WizardBannerFrame extends StatelessWidget {
                         ),
                         TextSpan(text: ' ou '),
                         TextSpan(
-                          text: '1600×300 px',
+                          text: '1600×500 px',
                           style: TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w700,
@@ -376,7 +362,7 @@ class WizardBannerFrame extends StatelessWidget {
                         ),
                         TextSpan(
                           text:
-                              ' (proporção panorâmica 16:3) • PNG, JPG ou WEBP (máx. 5MB)',
+                              ' • Arte centralizada e sem texto na imagem • PNG, JPG ou WEBP (máx. 5MB)',
                         ),
                       ],
                     ),

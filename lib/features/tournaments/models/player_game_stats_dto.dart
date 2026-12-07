@@ -48,7 +48,6 @@ class PlayerGameStatsDto {
   final int heroHealing;
   final String? playerName;
   final String? steamName;
-  final String? steamId;
 
   List<String> get neutralItems => _neutralItems ?? const [];
   List<String> get jungleBuffs => _jungleBuffs ?? const [];
@@ -80,179 +79,57 @@ class PlayerGameStatsDto {
     this.heroHealing = 0,
     this.playerName,
     this.steamName,
-    this.steamId,
   })  : _neutralItems = neutralItems,
         _jungleBuffs = jungleBuffs;
 
   factory PlayerGameStatsDto.fromJson(Map<String, dynamic> json) {
-    // 1. Parser de itens do inventário (pode vir no objeto raiz ou dentro de 'inventario')
-    final invMap = json['inventario'] is Map<String, dynamic>
-        ? json['inventario'] as Map<String, dynamic>
-        : (json['inventory'] is Map<String, dynamic>
-            ? json['inventory'] as Map<String, dynamic>
-            : null);
-
-    final parsedItemIds = ((json['itemIds'] ?? json['item_ids']) as List<dynamic>?)
-            ?.map((e) => (e as num).toInt())
-            .toList() ??
-        const <int>[];
-
-    final rawItemNames = json['itemNames'] ??
-        json['item_names'] ??
-        json['items'] ??
-        invMap?['itens_principais'] ??
-        invMap?['itensPrincipais'] ??
-        invMap?['main_items'] ??
-        json['itensPrincipais'] ??
-        json['itens_principais'];
-
-    final List<String> parsedItemNames = rawItemNames is List
-        ? rawItemNames.map((dynamic e) => e.toString()).toList()
-        : const <String>[];
-
-    final rawBackpack = json['backpackNames'] ??
-        json['backpack_names'] ??
-        json['backpack'] ??
-        invMap?['mochila'] ??
-        invMap?['backpack'] ??
-        json['mochila'];
-
-    final List<String> parsedBackpack = rawBackpack is List
-        ? rawBackpack.map((dynamic e) => e.toString()).toList()
-        : const <String>[];
-
-    final parsedNeutral = (json['neutralItem'] ??
-            json['neutral_item'] ??
-            json['itemNeutro'] ??
-            json['item_neutro'] ??
-            invMap?['item_neutro'] ??
-            invMap?['itemNeutro'] ??
-            invMap?['neutral_item'])
-        ?.toString();
-
-    final parsedNeutralItems = ((json['neutralItems'] ??
-            json['neutral_items'] ??
-            json['itensNeutros'] ??
-            json['itens_neutros'] ??
-            invMap?['itens_neutros'] ??
-            invMap?['itensNeutros'] ??
-            invMap?['neutral_items'] ??
-            invMap?['neutralItems']) as List<dynamic>?)
-        ?.map((e) => e.toString())
-        .toList() ??
-        const <String>[];
-
-    final parsedJungleBuff = (json['jungleBuff'] ??
-            json['jungle_buff'] ??
-            json['JungleBuff'] ??
-            json['buffJungle'] ??
-            json['buff_jungle'] ??
-            json['BuffJungle'] ??
-            json['neutralEnhancement'] ??
-            json['neutral_enhancement'] ??
-            json['itemEnhancement'] ??
-            json['enhancement'] ??
-            invMap?['buff_jungle'] ??
-            invMap?['buffJungle'] ??
-            invMap?['BuffJungle'] ??
-            invMap?['jungleBuff'] ??
-            invMap?['JungleBuff'] ??
-            invMap?['neutralEnhancement'] ??
-            invMap?['neutral_enhancement'] ??
-            invMap?['enhancement'])
-        ?.toString();
-
-    final parsedJungleBuffs = ((json['jungleBuffs'] ??
-            json['jungle_buffs'] ??
-            json['buffsJungle'] ??
-            json['buffs_jungle'] ??
-            invMap?['buffs_jungle'] ??
-            invMap?['buffsJungle'] ??
-            invMap?['jungle_buffs'] ??
-            invMap?['jungleBuffs']) as List<dynamic>?)
-        ?.map((e) => e.toString())
-        .toList() ??
-        const <String>[];
-
-    // 2. Upgrades de Aghanim
-    final upgradesMap = json['upgrades'] is Map<String, dynamic>
-        ? json['upgrades'] as Map<String, dynamic>
-        : null;
-    final bool scepter = (upgradesMap?['aghanim_cetro'] ??
-            upgradesMap?['aghanimScepter'] ??
-            json['aghanimCetro'] ??
-            json['hasAghanimScepter']) as bool? ??
-        false;
-    final bool shard = (upgradesMap?['aghanim_shard'] ??
-            upgradesMap?['aghanimShard'] ??
-            json['aghanimShard'] ??
-            json['hasAghanimShard']) as bool? ??
-        false;
-
-    // 3. Visão e Danos de Objetivos
-    final obsBought = (json['wardsObsCompradas'] ??
-            json['wards_obs_compradas'] ??
-            json['wardsPlaced'] ??
-            json['wards']) as num? ??
-        0;
-    final senBought = (json['wardsSenCompradas'] ??
-            json['wards_sen_compradas']) as num? ??
-        0;
-
     return PlayerGameStatsDto(
       playerId: json['playerId']?.toString() ?? '',
       teamId: json['teamId']?.toString() ?? '',
-      heroId: json['heroId'] as int? ?? 0,
-      heroName: json['heroName']?.toString() ?? json['heroi']?.toString(),
-      kills: json['kills'] as int? ?? 0,
-      deaths: json['deaths'] as int? ?? 0,
-      assists: json['assists'] as int? ?? 0,
-      netWorth: json['netWorth'] as int? ?? 0,
-      goldPerMinute: (json['goldPerMinute'] ?? json['gpm']) as int? ?? 0,
-      experiencePerMinute: (json['experiencePerMinute'] ?? json['xpm']) as int? ?? 0,
-      itemIds: parsedItemIds,
-      itemNames: parsedItemNames,
-      backpackNames: parsedBackpack,
-      neutralItem: parsedNeutral,
-      neutralItems: parsedNeutralItems,
-      jungleBuff: parsedJungleBuff,
-      jungleBuffs: parsedJungleBuffs,
-      hasAghanimScepter: scepter,
-      hasAghanimShard: shard,
-      wardsPlaced: (obsBought + senBought).toInt(),
-      wardsDestroyed: ((json['wardsObsDestruidas'] ??
-              json['wards_obs_destruidas'] ??
-              json['wardsDestroyed']) as num? ??
-          0)
-          .toInt(),
-      towerDamage: ((json['danoEstruturas'] ??
-              json['dano_estruturas'] ??
-              json['towerDamage']) as num? ??
-          0)
-          .toInt(),
-      heroDamage: ((json['danoHerois'] ??
-              json['dano_herois'] ??
-              json['heroDamage']) as num? ??
-          0)
-          .toInt(),
-      heroHealing: ((json['curaHerois'] ??
-              json['cura_herois'] ??
-              json['heroHealing'] ??
-              json['healing']) as num? ??
-          0)
-          .toInt(),
-      playerName: json['playerName']?.toString() ?? json['nome']?.toString(),
-      steamName: json['steamName']?.toString() ??
-          json['nomeSteam']?.toString() ??
-          json['steamNickname']?.toString() ??
-          json['steam_name']?.toString() ??
-          json['dotaPersonaName']?.toString() ??
-          json['personaName']?.toString() ??
-          json['persona_name']?.toString(),
-      steamId: json['steamId']?.toString() ??
-          json['steam_id']?.toString() ??
-          json['steamId64']?.toString(),
+      heroId: _readInt(json['heroId']),
+      heroName: json['heroName']?.toString(),
+      kills: _readInt(json['kills']),
+      deaths: _readInt(json['deaths']),
+      assists: _readInt(json['assists']),
+      netWorth: _readInt(json['netWorth']),
+      goldPerMinute: _readInt(json['goldPerMinute']),
+      experiencePerMinute: _readInt(json['experiencePerMinute']),
+      itemIds: _readIntList(json['itemIds']),
+      itemNames: _readStringList(json['itemNames']),
+      backpackNames: _readStringList(json['backpackNames']),
+      neutralItem: json['neutralItem']?.toString(),
+      neutralItems: _readStringList(json['neutralItems']),
+      jungleBuff: json['jungleBuff']?.toString(),
+      jungleBuffs: _readStringList(json['jungleBuffs']),
+      hasAghanimScepter: json['hasAghanimScepter'] == true,
+      hasAghanimShard: json['hasAghanimShard'] == true,
+      wardsPlaced: _readInt(json['wardsPlaced']),
+      wardsDestroyed: _readInt(json['wardsDestroyed']),
+      towerDamage: _readInt(json['towerDamage']),
+      heroDamage: _readInt(json['heroDamage']),
+      heroHealing: _readInt(json['heroHealing']),
+      playerName: json['playerName']?.toString(),
+      steamName: json['steamName']?.toString(),
     );
+  }
+
+  static int _readInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  static List<int> _readIntList(dynamic raw) {
+    if (raw is! List) return const <int>[];
+    return raw
+        .map((e) => e is num ? e.toInt() : int.tryParse(e.toString()))
+        .whereType<int>()
+        .toList();
+  }
+
+  static List<String> _readStringList(dynamic raw) {
+    if (raw is! List) return const <String>[];
+    return raw.map((e) => e.toString()).toList();
   }
 
   String get kdaFormatted => '$kills / $deaths / $assists';

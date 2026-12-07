@@ -105,8 +105,8 @@ void main() {
     expect(find.text('2º'), findsOneWidget);
     expect(find.text('3º'), findsOneWidget);
 
-    // Clica em CONFIRMAR ORDEM E INICIAR DRAFT mantendo modo padrão (Como foi no pick)
-    await tester.tap(find.text('CONFIRMAR ORDEM E INICIAR DRAFT'));
+    // Clica em CONFIRMAR mantendo modo padrão (Como foi no pick)
+    await tester.tap(find.text('CONFIRMAR'));
     await tester.pump();
 
     expect(confirmedOrderType, equals(1));
@@ -143,7 +143,7 @@ void main() {
     expect(find.text('NOVO SORTEIO'), findsOneWidget);
 
     // Confirma
-    await tester.tap(find.text('CONFIRMAR ORDEM E INICIAR DRAFT'));
+    await tester.tap(find.text('CONFIRMAR'));
     await tester.pump();
 
     expect(confirmedOrderType, equals(2));

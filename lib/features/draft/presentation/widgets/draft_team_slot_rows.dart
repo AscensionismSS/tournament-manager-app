@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/utils/tournament_input_rules.dart';
 import '../../models/draft_player_dto.dart';
 
 /// Slot 1 do Card de Equipe: Capitão Definido (ou estado de substituição/vazio).
@@ -10,6 +11,7 @@ class DraftCaptainSlotRow extends StatelessWidget {
   final bool canManage;
   final ValueChanged<DraftPlayerDto>? onStartSubstitution;
   final VoidCallback? onCancelSubstitution;
+  final bool hasAvailablePoolPlayers;
 
   const DraftCaptainSlotRow({
     super.key,
@@ -18,6 +20,7 @@ class DraftCaptainSlotRow extends StatelessWidget {
     required this.canManage,
     this.onStartSubstitution,
     this.onCancelSubstitution,
+    this.hasAvailablePoolPlayers = true,
   });
 
   @override
@@ -53,6 +56,7 @@ class DraftCaptainSlotRow extends StatelessWidget {
         isCaptain: true,
         slotBadge: '★',
         playerName: cap.name,
+        canManage: canManage,
         onCancelSubstitution: onCancelSubstitution,
       );
     }
@@ -125,15 +129,17 @@ class DraftCaptainSlotRow extends StatelessWidget {
             spacing: 3.0,
             showBoxes: true,
           ),
-          if (canManage &&
-              onStartSubstitution != null &&
-              substitutingPlayerId == null)
+          if (canManage && substitutingPlayerId == null)
             AppIconButton(
               icon: Icons.swap_horiz_rounded,
-              tooltip: 'Substituir Capitão',
+              tooltip: hasAvailablePoolPlayers
+                  ? 'Substituir Capitão'
+                  : 'Sem jogadores disponíveis no Bucket. Adicione um novo jogador à pool para substituir.',
               variant: AppIconButtonVariant.ghost,
               size: AppIconButtonSize.compact,
-              onPressed: () => onStartSubstitution!(cap),
+              onPressed: (hasAvailablePoolPlayers && onStartSubstitution != null)
+                  ? () => onStartSubstitution!(cap)
+                  : null,
             ),
         ],
       ),
@@ -151,6 +157,7 @@ class DraftFilledPlayerSlotRow extends StatelessWidget {
   final ValueChanged<DraftPlayerDto>? onStartSubstitution;
   final VoidCallback? onCancelSubstitution;
   final ValueChanged<DraftPlayerDto>? onRemoveReserve;
+  final bool hasAvailablePoolPlayers;
 
   const DraftFilledPlayerSlotRow({
     super.key,
@@ -162,6 +169,7 @@ class DraftFilledPlayerSlotRow extends StatelessWidget {
     this.onStartSubstitution,
     this.onCancelSubstitution,
     this.onRemoveReserve,
+    this.hasAvailablePoolPlayers = true,
   });
 
   @override
@@ -170,6 +178,7 @@ class DraftFilledPlayerSlotRow extends StatelessWidget {
       return DraftSubstitutionActiveSlotRow(
         slotBadge: '#$slotIndex',
         playerName: player.name,
+        canManage: canManage,
         onCancelSubstitution: onCancelSubstitution,
       );
     }
@@ -246,14 +255,19 @@ class DraftFilledPlayerSlotRow extends StatelessWidget {
             showBoxes: true,
           ),
           if (canManage && substitutingPlayerId == null) ...[
-            if (onStartSubstitution != null) ...[
+            if (onStartSubstitution != null || !hasAvailablePoolPlayers) ...[
               if (isReserve) const SizedBox(width: 4),
               AppIconButton(
                 icon: Icons.swap_horiz_rounded,
-                tooltip: isReserve ? 'Substituir Reserva' : 'Substituir Titular',
+                tooltip: hasAvailablePoolPlayers
+                    ? (isReserve ? 'Substituir Reserva' : 'Substituir Titular')
+                    : 'Sem jogadores disponíveis no Bucket. Adicione um novo jogador à pool para substituir.',
                 variant: AppIconButtonVariant.ghost,
                 size: AppIconButtonSize.compact,
-                onPressed: () => onStartSubstitution!(player),
+                onPressed:
+                    (hasAvailablePoolPlayers && onStartSubstitution != null)
+                        ? () => onStartSubstitution!(player)
+                        : null,
               ),
             ],
             if (isReserve && onRemoveReserve != null) ...[
@@ -279,6 +293,7 @@ class DraftPlaceholderSlotRow extends StatelessWidget {
   final int? reserveIndex;
   final bool isHighlightedNext;
   final bool isReserve;
+  final bool canManage;
 
   const DraftPlaceholderSlotRow({
     super.key,
@@ -286,6 +301,7 @@ class DraftPlaceholderSlotRow extends StatelessWidget {
     this.reserveIndex,
     required this.isHighlightedNext,
     this.isReserve = false,
+    this.canManage = true,
   });
 
   @override
@@ -293,10 +309,14 @@ class DraftPlaceholderSlotRow extends StatelessWidget {
     const Color activeAccent = AppColors.dotaGold;
     final String labelText = isReserve
         ? (isHighlightedNext
-            ? 'Próximo Reserva (Selecione no Bucket [+])'
+            ? (canManage
+                ? 'Próximo Reserva (Selecione no Bucket [+])'
+                : 'Próximo Reserva — Em seleção...')
             : 'Vaga Reserva #${reserveIndex ?? 1} — (Opcional)')
         : (isHighlightedNext
-            ? 'Próximo Pick (Selecione no Bucket [+])'
+            ? (canManage
+                ? 'Próximo Pick (Selecione no Bucket [+])'
+                : 'Pick Atual — Escolhendo jogador...')
             : 'Vaga Titular #$slotIndex — Aguardando Pick...');
 
     return Container(
@@ -394,6 +414,7 @@ class DraftSubstitutionActiveSlotRow extends StatefulWidget {
   final bool isCaptain;
   final String slotBadge;
   final String playerName;
+  final bool canManage;
   final VoidCallback? onCancelSubstitution;
 
   const DraftSubstitutionActiveSlotRow({
@@ -401,6 +422,7 @@ class DraftSubstitutionActiveSlotRow extends StatefulWidget {
     this.isCaptain = false,
     required this.slotBadge,
     required this.playerName,
+    this.canManage = true,
     this.onCancelSubstitution,
   });
 
@@ -415,16 +437,20 @@ class _DraftSubstitutionActiveSlotRowState
 
   @override
   Widget build(BuildContext context) {
+    final bool canAct = widget.canManage && widget.onCancelSubstitution != null;
     final String displayText = _isHovered
         ? 'Substituindo: ${widget.playerName}'
-        : 'Selecione no Bucket [+]';
+        : (canAct
+            ? 'Selecione no Bucket [+]'
+            : 'Jogador em substituição — Aguardando Admin...');
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
       child: Tooltip(
-        message:
-            'Substituindo ${widget.playerName} — Escolha o substituto no Bucket à direita.',
+        message: canAct
+            ? 'Substituindo ${widget.playerName} — Escolha o substituto no Bucket à direita.'
+            : 'Substituindo ${widget.playerName} — Aguardando o administrador escolher o substituto.',
         child: Container(
           height: 44,
           padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -509,7 +535,7 @@ class _DraftSubstitutionActiveSlotRowState
                 ),
               ),
               const SizedBox(width: 8),
-              if (widget.onCancelSubstitution != null)
+              if (canAct)
                 AppButton(
                   text: 'CANCELAR',
                   variant: AppButtonVariant.danger,
@@ -577,10 +603,11 @@ class _DraftTeamRenameDialogState extends State<DraftTeamRenameDialog> {
 
   Future<void> _handleSave() async {
     final newName = _controller.text.trim();
-    if (newName.isEmpty) {
+    final nameError = TournamentInputRules.validateTeamName(newName);
+    if (nameError != null) {
       AppFeedback.showWarning(
         context,
-        message: 'Informe um nome para a equipe.',
+        message: nameError,
       );
       return;
     }

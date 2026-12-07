@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:signalr_netcore/signalr_client.dart';
 import '../storage/token_storage.dart';
@@ -14,6 +15,7 @@ class SignalRService {
 
   HubConnection? _hubConnection;
   Future<void>? _connectingFuture;
+  Timer? _recoveryTimer;
   int _connectionEpoch = 0;
 
   bool get isConnected => _hubConnection?.state == HubConnectionState.Connected;
@@ -35,6 +37,7 @@ class SignalRService {
   final List<void Function(dynamic)> _steamUnlockedListeners = [];
   final List<void Function(dynamic)> _draftSnapshotListeners = [];
   final List<void Function(dynamic)> _draftCompletedListeners = [];
+  final List<void Function(dynamic)> _draftSubstitutionListeners = [];
   final List<void Function(dynamic)> _securitySettingsListeners = [];
 
   /// Registra ouvinte para alterações de travas de segurança globais
@@ -85,6 +88,18 @@ class SignalRService {
     _draftCompletedListeners.remove(listener);
   }
 
+  /// Registra ouvinte para eventos de início/cancelamento de substituição no draft
+  void addDraftSubstitutionListener(void Function(dynamic) listener) {
+    if (!_draftSubstitutionListeners.contains(listener)) {
+      _draftSubstitutionListeners.add(listener);
+    }
+  }
+
+  /// Remove ouvinte de eventos de substituição no draft
+  void removeDraftSubstitutionListener(void Function(dynamic) listener) {
+    _draftSubstitutionListeners.remove(listener);
+  }
+
   /// Entra no canal SignalR do draft do torneio (com suporte a fila pré-conexão e auto-rejoin)
   Future<void> joinTournamentDraft(String tournamentId) async {
     final trimmed = tournamentId.trim();
@@ -94,6 +109,15 @@ class SignalRService {
     final inFlight = _connectingFuture;
     if (inFlight != null) {
       await inFlight;
+      if (!_joinedTournamentIds.contains(trimmed)) return;
+      if (isConnected) {
+        try {
+          await _hubConnection?.invoke('JoinTournamentDraft', args: [trimmed]);
+        } catch (e) {
+          _joinedTournamentIds.remove(trimmed);
+          if (kDebugMode) debugPrint('Erro ao entrar no grupo de draft: $e');
+        }
+      }
       return;
     }
 
@@ -101,6 +125,7 @@ class SignalRService {
       try {
         await _hubConnection?.invoke('JoinTournamentDraft', args: [trimmed]);
       } catch (e) {
+        _joinedTournamentIds.remove(trimmed);
         if (kDebugMode) debugPrint('Erro ao entrar no grupo de draft: $e');
       }
       return;
@@ -141,6 +166,7 @@ class SignalRService {
       try {
         await _hubConnection?.invoke('JoinTournamentDraft', args: [id]);
       } catch (e) {
+        _joinedTournamentIds.remove(id);
         if (kDebugMode) debugPrint('Erro ao reingressar no grupo de draft ($id): $e');
       }
     }
@@ -156,8 +182,16 @@ class SignalRService {
       return existing;
     }
 
+    _recoveryTimer?.cancel();
+    _recoveryTimer = null;
+
     final int epoch = ++_connectionEpoch;
-    final future = _connectInternal(epoch);
+    late final Future<void> future;
+    future = _connectInternal(epoch).whenComplete(() {
+      if (identical(_connectingFuture, future)) {
+        _connectingFuture = null;
+      }
+    });
     _connectingFuture = future;
     return future;
   }
@@ -194,6 +228,9 @@ class SignalRService {
         if (_hubConnection == connection) {
           _hubConnection = null;
         }
+        if (epoch == _connectionEpoch) {
+          _scheduleRecoveryReconnect(epoch);
+        }
       });
 
       _setupHandlers();
@@ -217,11 +254,20 @@ class SignalRService {
       if (kDebugMode) {
         debugPrint('Aviso SignalR Hub (offline ou reconectando): $e');
       }
-    } finally {
-      if (epoch == _connectionEpoch || _connectingFuture != null) {
-        _connectingFuture = null;
-      }
     }
+  }
+
+  void _scheduleRecoveryReconnect(int epoch) {
+    _recoveryTimer?.cancel();
+    _recoveryTimer = Timer(const Duration(seconds: 30), () async {
+      if (epoch != _connectionEpoch || isConnected || _isRecoveringOrConnecting) {
+        return;
+      }
+      final token = await TokenStorage.getToken();
+      if (token != null && token.isNotEmpty && epoch == _connectionEpoch) {
+        unawaited(connect());
+      }
+    });
   }
 
   void _setupHandlers() {
@@ -234,8 +280,15 @@ class SignalRService {
       dynamic updatedData;
       if (arguments != null && arguments.isNotEmpty) {
         updatedData = arguments[0];
-        if (updatedData is Map<String, dynamic>) {
-          await TokenStorage.updateSessionProfile(updatedData);
+        if (updatedData is Map) {
+          final map = updatedData is Map<String, dynamic>
+              ? updatedData
+              : Map<String, dynamic>.from(updatedData);
+          if (map['isSteamLinked'] == false && map['isSteamLocked'] == false) {
+            await TokenStorage.clearSteamLink();
+          } else {
+            await TokenStorage.updateSessionProfile(map);
+          }
         }
       }
 
@@ -271,6 +324,25 @@ class SignalRService {
       }
     });
 
+    // 3b. Escuta início e cancelamento de substituição no Draft para ressincronização
+    void handleSubstitutionEvent(String eventName, List<Object?>? arguments) {
+      if (kDebugMode) {
+        debugPrint('SignalR [$eventName] recebido: $arguments');
+      }
+      final data = (arguments != null && arguments.isNotEmpty) ? arguments[0] : null;
+      for (final listener in List<void Function(dynamic)>.from(_draftSubstitutionListeners)) {
+        listener(data);
+      }
+    }
+
+    _hubConnection?.on('ReceiveSubstitutionStarted', (List<Object?>? arguments) {
+      handleSubstitutionEvent('ReceiveSubstitutionStarted', arguments);
+    });
+
+    _hubConnection?.on('ReceiveSubstitutionCanceled', (List<Object?>? arguments) {
+      handleSubstitutionEvent('ReceiveSubstitutionCanceled', arguments);
+    });
+
     // 4. Escuta atualizações de travas globais de segurança e modo de manutenção
     _hubConnection?.on('ReceiveSecuritySettingsChanged', (List<Object?>? arguments) {
       if (kDebugMode) {
@@ -297,6 +369,8 @@ class SignalRService {
   /// Encerra a conexão com o Hub e limpa assinaturas de grupos (ex: ao fazer logout)
   Future<void> stop() async {
     _connectionEpoch++;
+    _recoveryTimer?.cancel();
+    _recoveryTimer = null;
     _connectingFuture = null;
     _joinedTournamentIds.clear();
     await _disposeConnectionOnly();

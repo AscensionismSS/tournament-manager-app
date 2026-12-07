@@ -9,7 +9,7 @@ import 'package:tournament_creator_front/features/admin/invitations/presentation
 import 'package:tournament_creator_front/features/admin/members/presentation/widgets/admin_member_mobile_card.dart';
 import 'package:tournament_creator_front/features/admin/members/presentation/widgets/admin_members_table.dart';
 import 'package:tournament_creator_front/features/auth/models/login_response.dart';
-import 'package:tournament_creator_front/features/members/models/member_dto.dart';
+import 'package:tournament_creator_front/features/admin/members/models/admin_member_dto.dart';
 import 'package:tournament_creator_front/features/shell/presentation/user_profile_menu.dart';
 
 LoginResponse _buildProfile({
@@ -27,14 +27,14 @@ LoginResponse _buildProfile({
   );
 }
 
-MemberDto _buildMember({
+AdminMemberDto _buildMember({
   required String userId,
   required String displayName,
   bool isRootOwner = false,
   bool isActive = true,
   String role = 'SuperAdmin',
 }) {
-  return MemberDto(
+  return AdminMemberDto(
     userId: userId,
     displayName: displayName,
     role: role,
@@ -49,7 +49,7 @@ void main() {
     TokenStorage.profileNotifier.value = null;
   });
 
-  group('LoginResponse & MemberDto isRootOwner parsing', () {
+  group('LoginResponse & AdminMemberDto isRootOwner parsing', () {
     test('LoginResponse parses camelCase, PascalCase, defaults to false, and preserves in toJson/copyWith', () {
       final defaultParsed = LoginResponse.fromJson({
         'userId': 'u1',
@@ -93,15 +93,51 @@ void main() {
       expect(unchangedCopy.isRootOwner, isTrue);
     });
 
-    test('MemberDto parses isRootOwner in camelCase, PascalCase and defaults to false', () {
-      final defaultMember = MemberDto.fromJson({
+    test('LoginResponse.fromJson parses nested AuthSessionDto with generalPreferences', () {
+      final sessionParsed = LoginResponse.fromJson({
+        'token': 'jwt-nested-token',
+        'expiresAtUtc': '2026-12-01T10:00:00Z',
+        'user': {
+          'userId': 'u-nested',
+          'email': 'nested@tsurus.gg',
+          'displayName': 'NestedUser',
+          'role': 'SuperAdmin',
+          'roles': ['SuperAdmin', 'Player'],
+          'preferredRole': 'SuperAdmin',
+          'isRootOwner': true,
+          'steamId': '76561198000000000',
+          'isSteamLinked': true,
+          'isSteamLocked': true,
+          'generalPreferences': {
+            'preferredLandingPage': 'Admin',
+          },
+        },
+      });
+
+      expect(sessionParsed.token, 'jwt-nested-token');
+      expect(sessionParsed.expiresAtUtc, isNotNull);
+      expect(sessionParsed.userId, 'u-nested');
+      expect(sessionParsed.email, 'nested@tsurus.gg');
+      expect(sessionParsed.displayName, 'NestedUser');
+      expect(sessionParsed.role, 'SuperAdmin');
+      expect(sessionParsed.roles, ['SuperAdmin', 'Player']);
+      expect(sessionParsed.preferredRole, 'SuperAdmin');
+      expect(sessionParsed.isRootOwner, isTrue);
+      expect(sessionParsed.steamId, '76561198000000000');
+      expect(sessionParsed.isSteamLinked, isTrue);
+      expect(sessionParsed.isSteamLocked, isTrue);
+      expect(sessionParsed.preferredLandingPage, 'Admin');
+    });
+
+    test('AdminMemberDto parses isRootOwner in camelCase, PascalCase and defaults to false', () {
+      final defaultMember = AdminMemberDto.fromJson({
         'userId': 'm1',
         'displayName': 'Comum',
         'role': 'User',
       });
       expect(defaultMember.isRootOwner, isFalse);
 
-      final camelMember = MemberDto.fromJson({
+      final camelMember = AdminMemberDto.fromJson({
         'userId': 'm2',
         'displayName': 'Dono',
         'role': 'SuperAdmin',
@@ -109,7 +145,7 @@ void main() {
       });
       expect(camelMember.isRootOwner, isTrue);
 
-      final pascalMember = MemberDto.fromJson({
+      final pascalMember = AdminMemberDto.fromJson({
         'userId': 'm3',
         'displayName': 'Dono2',
         'role': 'SuperAdmin',
@@ -224,7 +260,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      MemberDto? toggledMember;
+      AdminMemberDto? toggledMember;
       final rootMember = _buildMember(
         userId: 'root-1',
         displayName: 'Dono Raiz',
@@ -265,7 +301,7 @@ void main() {
 
     testWidgets('AdminMemberMobileCard replaces Bloquear Login with protected badge for root owner',
         (tester) async {
-      MemberDto? toggledMember;
+      AdminMemberDto? toggledMember;
       final rootMember = _buildMember(
         userId: 'root-1',
         displayName: 'Dono Raiz',

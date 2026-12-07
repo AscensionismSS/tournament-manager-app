@@ -75,7 +75,7 @@ class MatchesController extends ChangeNotifier {
     try {
       final json = await ApiClient.get(
         ApiEndpoints.matchById(matchId),
-        requiresAuth: false,
+        requiresAuth: true,
       );
       _currentSeries = MatchSeriesDto.fromJson(json);
       _isLoading = false;

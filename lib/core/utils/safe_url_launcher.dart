@@ -6,7 +6,7 @@ import '../feedback/app_feedback.dart';
 ///
 /// Protege o usuário contra vulnerabilidades de injeção de URL, esquemas inseguros
 /// e ataques de phishing ao forçar HTTPS e permitir exclusivamente domínios
-/// canônicos auditados da plataforma (Steam, OpenDota, Dotabuff, Stratz).
+/// canônicos auditados da plataforma (Steam, OpenDota, Dotabuff, Stratz, Twitch, YouTube, Kick).
 class SafeUrlLauncher {
   SafeUrlLauncher._();
 
@@ -21,7 +21,28 @@ class SafeUrlLauncher {
     'www.dotabuff.com',
     'stratz.com',
     'www.stratz.com',
+    'twitch.tv',
+    'www.twitch.tv',
+    'youtube.com',
+    'www.youtube.com',
+    'youtu.be',
+    'kick.com',
+    'www.kick.com',
   };
+
+  static bool _isAllowedHost(String host) =>
+      host.isNotEmpty &&
+      _allowedDomains.any((domain) => host == domain || host.endsWith('.$domain'));
+
+  /// Valida de forma pura se [url] usa HTTPS, não contém `userInfo` e pertence à whitelist.
+  static bool isAllowedUrl(String url) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return false;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || uri.scheme.toLowerCase() != 'https') return false;
+    if (uri.userInfo.isNotEmpty) return false;
+    return _isAllowedHost(uri.host.toLowerCase());
+  }
 
   /// Abre a [url] fornecida aplicando validação rigorosa de segurança.
   static Future<bool> launch(
@@ -39,8 +60,8 @@ class SafeUrlLauncher {
 
     final uri = Uri.tryParse(trimmed);
 
-    // 1. Validação de protocolo: Apenas HTTPS permitido (proíbe http puro, javascript:, file:, etc.)
-    if (uri == null || uri.scheme.toLowerCase() != 'https') {
+    // 1. Validação de protocolo: Apenas HTTPS permitido (proíbe http puro, javascript:, file:, etc.) e sem userInfo
+    if (uri == null || uri.scheme.toLowerCase() != 'https' || uri.userInfo.isNotEmpty) {
       if (context != null && context.mounted) {
         AppFeedback.showError(
           context,
@@ -53,7 +74,7 @@ class SafeUrlLauncher {
 
     // 2. Validação de Domínio (Whitelist Anti-Phishing)
     final host = uri.host.toLowerCase();
-    final isAllowed = _allowedDomains.any((domain) => host == domain || host.endsWith('.$domain'));
+    final isAllowed = _isAllowedHost(host);
     if (!isAllowed) {
       if (context != null && context.mounted) {
         AppFeedback.showError(

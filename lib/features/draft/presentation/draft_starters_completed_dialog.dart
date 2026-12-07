@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import '../../../core/shared_widgets/shared_widgets.dart';
 import '../../../core/theme/theme.dart';
 import '../controllers/draft_controller.dart';
@@ -60,7 +59,6 @@ class DraftStartersCompletedDialog extends StatelessWidget {
     );
 
     if (confirmed == true && context.mounted) {
-      final tournamentId = controller.snapshot?.tournamentId;
       final error = await controller.completeDraft(startTournament: true);
       if (!context.mounted) return;
 
@@ -68,14 +66,6 @@ class DraftStartersCompletedDialog extends StatelessWidget {
         AppFeedback.showError(context, message: error);
       } else {
         Navigator.of(context).pop();
-        AppFeedback.showSuccess(
-          context,
-          message:
-              'Draft concluído e campeonato iniciado! Chaves e partidas geradas.',
-        );
-        if (tournamentId != null && tournamentId.isNotEmpty) {
-          context.go('/tournaments/$tournamentId/teams');
-        }
       }
     }
   }
@@ -190,37 +180,41 @@ class DraftStartersCompletedDialog extends StatelessWidget {
           ),
           const SizedBox(height: 20),
 
-          // 5. Botões de Ação do Organizador
+          // 5. Botões de Ação do Organizador (padronizados em 46px)
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Botão 1: Alocar Reservas
+              // Botão 1: Ação principal — Concluir Draft Imediatamente
+              AppButton(
+                text: 'CONCLUIR DRAFT AGORA',
+                icon: Icons.check_circle_outline_rounded,
+                variant: AppButtonVariant.primary,
+                size: AppButtonSize.medium,
+                isFullWidth: true,
+                isLoading: controller.isActionInProgress,
+                onPressed: () => _onCompleteDraft(context),
+              ),
+              const SizedBox(height: 10),
+
+              // Botão 2: Ação secundária — Alocar Reservas (Ouro Aegis)
               AppButton(
                 text: 'ALOCAR RESERVAS',
                 icon: Icons.group_add_rounded,
-                variant: AppButtonVariant.primary,
+                variant: AppButtonVariant.outline,
+                customColor: AppColors.dotaGold,
                 size: AppButtonSize.medium,
+                isFullWidth: true,
                 isLoading: controller.isActionInProgress,
                 onPressed: () => _onAdvanceToSubstitutes(context),
               ),
               const SizedBox(height: 10),
 
-              // Botão 2: Concluir Draft Imediatamente
-              AppButton(
-                text: 'CONCLUIR DRAFT AGORA',
-                icon: Icons.check_circle_outline_rounded,
-                variant: AppButtonVariant.outline,
-                size: AppButtonSize.medium,
-                isLoading: controller.isActionInProgress,
-                onPressed: () => _onCompleteDraft(context),
-              ),
-              const SizedBox(height: 8),
-
               // Botão 3: Fechar para Revisar Escalações na Tela
               AppButton(
                 text: 'REVISAR ESCALAÇÕES NA TELA',
-                variant: AppButtonVariant.ghost,
-                size: AppButtonSize.small,
+                variant: AppButtonVariant.secondary,
+                size: AppButtonSize.medium,
+                isFullWidth: true,
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ],

@@ -5,7 +5,6 @@ import 'package:tournament_creator_front/features/draft/models/draft_player_dto.
 import 'package:tournament_creator_front/features/draft/models/draft_state_snapshot_dto.dart';
 import 'package:tournament_creator_front/features/draft/models/draft_team_dto.dart';
 import 'package:tournament_creator_front/features/draft/presentation/draft_starters_completed_dialog.dart';
-import 'package:tournament_creator_front/features/draft/presentation/widgets/draft_starters_completed_banner.dart';
 
 void main() {
   group('Draft Post-Starters Decision Tests', () {
@@ -90,32 +89,6 @@ void main() {
       expect(find.text('ALOCAR RESERVAS'), findsOneWidget);
       expect(find.text('CONCLUIR DRAFT AGORA'), findsOneWidget);
       expect(find.text('REVISAR ESCALAÇÕES NA TELA'), findsOneWidget);
-
-      controller.dispose();
-    });
-
-    testWidgets('DraftStartersCompletedBanner renders on top and shows action buttons',
-        (tester) async {
-      final controller = DraftController(
-        initialSnapshot: sampleCompletedStartersSnapshot,
-      );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: DraftStartersCompletedBanner(
-              controller: controller,
-              snapshot: sampleCompletedStartersSnapshot,
-            ),
-          ),
-        ),
-      );
-
-      // Verify banner components
-      expect(find.text('TITULARES COMPLETOS'), findsOneWidget);
-      expect(find.text('SNAKE DRAFT FINALIZADO'), findsOneWidget);
-      expect(find.text('ALOCAR RESERVAS'), findsOneWidget);
-      expect(find.text('CONCLUIR DRAFT'), findsOneWidget);
 
       controller.dispose();
     });

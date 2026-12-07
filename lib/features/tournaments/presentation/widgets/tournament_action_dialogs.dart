@@ -5,14 +5,14 @@ import '../../../../core/navigation/app_mode.dart';
 import '../../../../core/services/system_security_service.dart';
 import '../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../core/storage/token_storage.dart';
+import '../../../../core/utils/auth_input_rules.dart';
+import '../../../../core/utils/tournament_input_rules.dart';
 import '../../controllers/matches_controller.dart';
 import '../../controllers/tournament_details_controller.dart';
-import '../../models/match_series_dto.dart';
+import '../../models/match_series_summary_dto.dart';
 import '../../models/tournament_dto.dart';
 import '../../models/tournament_status.dart';
-import 'match_details/game_manual_result_dialog.dart';
-import 'match_details/game_result_type_dialog.dart';
-import 'match_details/game_walkover_dialog.dart';
+import 'match_details/game_submit_result_dialog.dart';
 
 /// Orquestrador desacoplado de diálogos e ações de Campeonato (SRP & Dumb UI).
 /// Isola a apresentação e controle de modais para manter as telas enxutas e focadas em composição.
@@ -44,7 +44,8 @@ class TournamentActionDialogs {
         AppFeedback.showWarning(
           context,
           title: 'AUTENTICAÇÃO NECESSÁRIA',
-          message: 'Você precisa estar autenticado para se inscrever neste campeonato.',
+          message:
+              'Você precisa estar autenticado para se inscrever neste campeonato.',
         );
         return;
       }
@@ -84,7 +85,9 @@ class TournamentActionDialogs {
         return;
       }
 
-      if (!user.isSteamLinked || user.steamId == null || user.steamId!.trim().isEmpty) {
+      if (!user.isSteamLinked ||
+          user.steamId == null ||
+          user.steamId!.trim().isEmpty) {
         if (!context.mounted) return;
         AppFeedback.showWarning(
           context,
@@ -144,7 +147,8 @@ class TournamentActionDialogs {
       icon: Icons.shield_rounded,
       isRequired: true,
       maxLines: 1,
-      maxLength: 50,
+      maxLength: TournamentInputRules.teamNameMaxLength,
+      validator: TournamentInputRules.validateTeamName,
     );
 
     if (teamName != null && teamName.trim().isNotEmpty && context.mounted) {
@@ -169,7 +173,8 @@ class TournamentActionDialogs {
     final confirm = await AppConfirmDialog.show(
       context,
       title: 'ABRIR INSCRIÇÕES',
-      message: 'Deseja abrir as inscrições deste campeonato para os jogadores agora?',
+      message:
+          'Deseja abrir as inscrições deste campeonato para os jogadores agora?',
       confirmLabel: 'ABRIR INSCRIÇÕES',
       cancelLabel: 'CANCELAR',
       icon: Icons.lock_open_rounded,
@@ -326,36 +331,6 @@ class TournamentActionDialogs {
     }
   }
 
-  /// Cancelar campeonato
-  static Future<void> cancelTournament(
-    BuildContext context,
-    TournamentDetailsController controller,
-  ) async {
-    final confirm = await AppConfirmDialog.show(
-      context,
-      title: 'CANCELAR CAMPEONATO',
-      message:
-          'Deseja realmente cancelar este campeonato? O torneio será travado e o lançamento de resultados será bloqueado.',
-      confirmLabel: 'CANCELAR CAMPEONATO',
-      cancelLabel: 'VOLTAR',
-      isDestructive: true,
-      icon: Icons.cancel_rounded,
-    );
-
-    if (confirm && context.mounted) {
-      final error = await controller.cancelTournament();
-      if (!context.mounted) return;
-      if (error == null) {
-        AppFeedback.showSuccess(
-          context,
-          message: 'Campeonato cancelado com sucesso!',
-        );
-      } else {
-        AppFeedback.showError(context, message: error);
-      }
-    }
-  }
-
   /// Excluir campeonato
   static Future<void> deleteTournament(
     BuildContext context,
@@ -421,7 +396,8 @@ class TournamentActionDialogs {
                   AppModeState.isAdmin) &&
               canManage;
       final query = isFromAdmin ? '?from=admin' : '';
-      context.go('/tournaments/${tournament.id}/draft-room$query', extra: tournament);
+      context.go('/tournaments/${tournament.id}/draft-room$query',
+          extra: tournament);
     }
   }
 
@@ -441,7 +417,8 @@ class TournamentActionDialogs {
       icon: Icons.lock_clock_rounded,
       isRequired: false,
       maxLines: 2,
-      maxLength: 200,
+      maxLength: AuthInputRules.reasonMaxLength,
+      validator: AuthInputRules.validateSafeReason,
     );
 
     if (reason != null && context.mounted) {
@@ -491,7 +468,7 @@ class TournamentActionDialogs {
   static Future<void> recordResult(
     BuildContext context,
     TournamentDetailsController controller,
-    MatchSeriesDto match,
+    MatchSeriesSummaryDto match,
     int gameIndex,
   ) async {
     final t = controller.tournament;
@@ -525,37 +502,33 @@ class TournamentActionDialogs {
       if (t.status == TournamentStatus.canceled) {
         AppFeedback.showWarning(
           context,
-          message: 'Este campeonato foi cancelado e não aceita mais resultados.',
+          message:
+              'Este campeonato foi cancelado e não aceita mais resultados.',
         );
         return;
       }
     }
 
-    final type = await GameResultTypeDialog.show(
+    final payload = await GameSubmitResultDialog.show(
       context,
       series: match,
       gameNumber: gameIndex,
+      tournamentTeams: t?.teams,
     );
-    if (type == null || !context.mounted) return;
+    if (payload == null || !context.mounted) return;
 
-    final matchesController = MatchesController(initialSeries: match);
+    final matchesController = MatchesController();
     try {
-      switch (type) {
-      case GameResultType.manual:
-        final result = await GameManualResultDialog.show(
-          context,
-          series: match,
-          gameNumber: gameIndex,
-        );
-        if (result != null && context.mounted) {
+      switch (payload.mode) {
+        case GameSubmitResultMode.manual:
           final error = await matchesController.recordManualResult(
             matchId: match.id,
             gameNumber: gameIndex,
-            winnerTeamId: result['winnerTeamId'] as String,
-            durationSeconds: result['durationSeconds'] as int,
-            teamAKills: result['teamAKills'] as int,
-            teamBKills: result['teamBKills'] as int,
-            firstPickTeamId: result['firstPickTeamId'] as String?,
+            winnerTeamId: payload.winnerTeamId!,
+            durationSeconds: payload.durationSeconds!,
+            teamAKills: payload.teamAKills!,
+            teamBKills: payload.teamBKills!,
+            firstPickTeamId: payload.firstPickTeamId,
           );
           if (!context.mounted) return;
           if (error == null) {
@@ -567,54 +540,50 @@ class TournamentActionDialogs {
           } else {
             AppFeedback.showError(context, message: error);
           }
-        }
-        break;
+          break;
 
-      case GameResultType.replay:
-        final picked = await FilePicker.pickFiles(
-          type: FileType.custom,
-          allowedExtensions: ['dem', 'zip'],
-          withData: true,
-        );
-        if (picked != null && picked.files.isNotEmpty && context.mounted) {
-          final file = picked.files.first;
-          if (file.bytes == null) {
-            AppFeedback.showError(context, message: 'Arquivo inválido ou vazio.');
-            return;
-          }
-          AppFeedback.showInfo(
-            context,
-            message: 'Enviando e processando replay (${file.name})...',
+        case GameSubmitResultMode.replay:
+          final picked = await FilePicker.pickFiles(
+            type: FileType.custom,
+            allowedExtensions: ['dem'],
+            withData: true,
           );
-          final error = await matchesController.uploadReplay(
-            matchId: match.id,
-            fileBytes: file.bytes!,
-            fileName: file.name,
-          );
-          if (!context.mounted) return;
-          if (error == null) {
-            AppFeedback.showSuccess(
+          if (picked != null && picked.files.isNotEmpty && context.mounted) {
+            final file = picked.files.first;
+            if (file.bytes == null) {
+              AppFeedback.showError(
+                context,
+                message: 'Arquivo inválido ou vazio.',
+              );
+              return;
+            }
+            AppFeedback.showInfo(
               context,
-              message: 'Replay processado com sucesso pelo parser oficial!',
+              message: 'Enviando e processando replay (${file.name})...',
             );
-            await controller.fetchTournament(silent: true);
-          } else {
-            AppFeedback.showError(context, message: error);
+            final error = await matchesController.uploadReplay(
+              matchId: match.id,
+              fileBytes: file.bytes!,
+              fileName: file.name,
+            );
+            if (!context.mounted) return;
+            if (error == null) {
+              AppFeedback.showSuccess(
+                context,
+                message: 'Replay processado com sucesso pelo parser oficial!',
+              );
+              await controller.fetchTournament(silent: true);
+            } else {
+              AppFeedback.showError(context, message: error);
+            }
           }
-        }
-        break;
+          break;
 
-      case GameResultType.walkover:
-        final winnerId = await GameWalkoverDialog.show(
-          context,
-          series: match,
-          gameNumber: gameIndex,
-        );
-        if (winnerId != null && context.mounted) {
+        case GameSubmitResultMode.walkover:
           final error = await matchesController.updateGameWalkover(
             matchId: match.id,
             gameNumber: gameIndex,
-            winnerTeamId: winnerId,
+            winnerTeamId: payload.winnerTeamId!,
           );
           if (!context.mounted) return;
           if (error == null) {
@@ -627,12 +596,11 @@ class TournamentActionDialogs {
           } else {
             AppFeedback.showError(context, message: error);
           }
-        }
-        break;
+          break;
 
-      case GameResultType.undoLastGame:
-      case GameResultType.rollback:
-        break;
+        case GameSubmitResultMode.undoLastGame:
+        case GameSubmitResultMode.rollbackSeries:
+          break;
       }
     } finally {
       matchesController.dispose();
@@ -643,7 +611,7 @@ class TournamentActionDialogs {
   static Future<void> editResult(
     BuildContext context,
     TournamentDetailsController controller,
-    MatchSeriesDto match,
+    MatchSeriesSummaryDto match,
     int gameIndex,
   ) async {
     final t = controller.tournament;
@@ -677,40 +645,36 @@ class TournamentActionDialogs {
       if (t.status == TournamentStatus.canceled) {
         AppFeedback.showWarning(
           context,
-          message: 'Este campeonato foi cancelado e não aceita mais resultados.',
+          message:
+              'Este campeonato foi cancelado e não aceita mais resultados.',
         );
         return;
       }
     }
 
-    final type = await GameResultTypeDialog.show(
+    final existingGame = match.gameByNumber(gameIndex);
+    final payload = await GameSubmitResultDialog.show(
       context,
       series: match,
       gameNumber: gameIndex,
+      existingGame: existingGame,
       isEditing: true,
+      tournamentTeams: t?.teams,
     );
-    if (type == null || !context.mounted) return;
+    if (payload == null || !context.mounted) return;
 
-    final matchesController = MatchesController(initialSeries: match);
+    final matchesController = MatchesController();
     try {
-      switch (type) {
-      case GameResultType.manual:
-        final existingGame = match.gameByNumber(gameIndex);
-        final result = await GameManualResultDialog.show(
-          context,
-          series: match,
-          gameNumber: gameIndex,
-          existingGame: existingGame,
-        );
-        if (result != null && context.mounted) {
+      switch (payload.mode) {
+        case GameSubmitResultMode.manual:
           final error = await matchesController.updateGameResult(
             matchId: match.id,
             gameNumber: gameIndex,
-            winnerTeamId: result['winnerTeamId'] as String,
-            durationSeconds: result['durationSeconds'] as int,
-            teamAKills: result['teamAKills'] as int,
-            teamBKills: result['teamBKills'] as int,
-            firstPickTeamId: result['firstPickTeamId'] as String?,
+            winnerTeamId: payload.winnerTeamId!,
+            durationSeconds: payload.durationSeconds!,
+            teamAKills: payload.teamAKills!,
+            teamBKills: payload.teamBKills!,
+            firstPickTeamId: payload.firstPickTeamId,
           );
           if (!context.mounted) return;
           if (error == null) {
@@ -722,56 +686,52 @@ class TournamentActionDialogs {
           } else {
             AppFeedback.showError(context, message: error);
           }
-        }
-        break;
+          break;
 
-      case GameResultType.replay:
-        final picked = await FilePicker.pickFiles(
-          type: FileType.custom,
-          allowedExtensions: ['dem', 'zip'],
-          withData: true,
-        );
-        if (picked != null && picked.files.isNotEmpty && context.mounted) {
-          final file = picked.files.first;
-          if (file.bytes == null) {
-            AppFeedback.showError(context, message: 'Arquivo inválido ou vazio.');
-            return;
-          }
-          AppFeedback.showInfo(
-            context,
-            message: 'Enviando e processando replay (${file.name})...',
+        case GameSubmitResultMode.replay:
+          final picked = await FilePicker.pickFiles(
+            type: FileType.custom,
+            allowedExtensions: ['dem'],
+            withData: true,
           );
-          final error = await matchesController.uploadGameReplay(
-            matchId: match.id,
-            gameNumber: gameIndex,
-            fileBytes: file.bytes!,
-            fileName: file.name,
-          );
-          if (!context.mounted) return;
-          if (error == null) {
-            AppFeedback.showSuccess(
+          if (picked != null && picked.files.isNotEmpty && context.mounted) {
+            final file = picked.files.first;
+            if (file.bytes == null) {
+              AppFeedback.showError(
+                context,
+                message: 'Arquivo inválido ou vazio.',
+              );
+              return;
+            }
+            AppFeedback.showInfo(
               context,
-              message:
-                  'Replay processado e Game #$gameIndex atualizado com sucesso!',
+              message: 'Enviando e processando replay (${file.name})...',
             );
-            await controller.fetchTournament(silent: true);
-          } else {
-            AppFeedback.showError(context, message: error);
+            final error = await matchesController.uploadGameReplay(
+              matchId: match.id,
+              gameNumber: gameIndex,
+              fileBytes: file.bytes!,
+              fileName: file.name,
+            );
+            if (!context.mounted) return;
+            if (error == null) {
+              AppFeedback.showSuccess(
+                context,
+                message:
+                    'Replay processado e Game #$gameIndex atualizado com sucesso!',
+              );
+              await controller.fetchTournament(silent: true);
+            } else {
+              AppFeedback.showError(context, message: error);
+            }
           }
-        }
-        break;
+          break;
 
-      case GameResultType.walkover:
-        final winnerId = await GameWalkoverDialog.show(
-          context,
-          series: match,
-          gameNumber: gameIndex,
-        );
-        if (winnerId != null && context.mounted) {
+        case GameSubmitResultMode.walkover:
           final error = await matchesController.updateGameWalkover(
             matchId: match.id,
             gameNumber: gameIndex,
-            winnerTeamId: winnerId,
+            winnerTeamId: payload.winnerTeamId!,
           );
           if (!context.mounted) return;
           if (error == null) {
@@ -783,21 +743,10 @@ class TournamentActionDialogs {
           } else {
             AppFeedback.showError(context, message: error);
           }
-        }
-        break;
+          break;
 
-      case GameResultType.undoLastGame:
-        final lastGameNum = match.games.length;
-        final confirm = await AppConfirmDialog.show(
-          context,
-          title: 'Desfazer Último Mapa',
-          message:
-              'Deseja realmente remover o Game #$lastGameNum desta série? O placar será recalculado e a série será reaberta para novos envios.',
-          confirmLabel: 'Desfazer Mapa',
-          cancelLabel: 'Voltar',
-          isDestructive: true,
-        );
-        if (confirm == true && context.mounted) {
+        case GameSubmitResultMode.undoLastGame:
+          final lastGameNum = match.games.length;
           final error = await matchesController.removeLastGame(match.id);
           if (!context.mounted) return;
           if (error == null) {
@@ -809,20 +758,9 @@ class TournamentActionDialogs {
           } else {
             AppFeedback.showError(context, message: error);
           }
-        }
-        break;
+          break;
 
-      case GameResultType.rollback:
-        final confirm = await AppConfirmDialog.show(
-          context,
-          title: 'Reverter Série Completa',
-          message:
-              'ATENÇÃO: Isso apagará TODOS os mapas registrados desta série e retornará o placar para 0 x 0. Deseja prosseguir com o reset total da série?',
-          confirmLabel: 'Reverter Série',
-          cancelLabel: 'Cancelar',
-          isDestructive: true,
-        );
-        if (confirm == true && context.mounted) {
+        case GameSubmitResultMode.rollbackSeries:
           final error = await matchesController.rollbackSeries(match.id);
           if (!context.mounted) return;
           if (error == null) {
@@ -834,8 +772,7 @@ class TournamentActionDialogs {
           } else {
             AppFeedback.showError(context, message: error);
           }
-        }
-        break;
+          break;
       }
     } finally {
       matchesController.dispose();

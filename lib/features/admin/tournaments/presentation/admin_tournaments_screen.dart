@@ -5,7 +5,6 @@ import '../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../core/theme/theme.dart';
 import '../controllers/admin_tournaments_controller.dart';
 import 'create_tournament_dialog.dart';
-import 'widgets/admin_tournament_mobile_card.dart';
 import 'widgets/admin_tournaments_filter_bar.dart';
 
 /// Tela administrativa oficial para Gestão e Criação de Torneios (Orquestrador Enxuto & Dumb UI).
@@ -161,11 +160,13 @@ class _AdminTournamentsScreenState extends State<AdminTournamentsScreen> {
                               (context, index) {
                                 final tournament =
                                     _controller.filteredTournaments[index];
-                                return AdminTournamentMobileCard(
-                                  tournament: tournament,
-                                  onTap: (t) => context.go(
-                                    '/tournaments/${t.id}/overview?from=admin',
-                                    extra: t,
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: AppTournamentCard(
+                                    tournament: tournament,
+                                    onTap: () => context.go(
+                                      '/tournaments/${tournament.id}/overview?from=admin',
+                                    ),
                                   ),
                                 );
                               },

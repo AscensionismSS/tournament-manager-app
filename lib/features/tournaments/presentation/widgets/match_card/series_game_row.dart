@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import '../../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../../core/theme/theme.dart';
-import '../../../models/match_game_dto.dart';
-import '../../../models/player_game_stats_dto.dart';
+import '../../../models/match_game_summary_dto.dart';
 import 'series_game_row_parts.dart';
 
 /// Orquestrador enxuto de um mapa (G1, G2, G3) no card da série (SRP & Dumb UI).
 /// Delega as colunas de Picks/Bans, placar central, indicadores de vitória e W.O. para `series_game_row_parts.dart`.
 class SeriesGameRow extends StatefulWidget {
   final int gameIndex;
-  final MatchGameDto? game;
+  final MatchGameSummaryDto? game;
   final String? teamAId;
   final String? teamBId;
   final double pickSize;
@@ -53,20 +52,10 @@ class _SeriesGameRowState extends State<SeriesGameRow> {
     final bool isTeamAFp = game?.isTeamAFirstPick(widget.teamAId) ?? false;
     final bool isTeamBFp = game?.isTeamBFirstPick(widget.teamBId) ?? false;
 
-    final List<PlayerGameStatsDto> teamAPlayers =
-        hasPlayed && widget.teamAId != null
-            ? game.playerStats
-                .where((PlayerGameStatsDto p) => p.teamId == widget.teamAId)
-                .take(5)
-                .toList()
-            : const <PlayerGameStatsDto>[];
-    final List<PlayerGameStatsDto> teamBPlayers =
-        hasPlayed && widget.teamBId != null
-            ? game.playerStats
-                .where((PlayerGameStatsDto p) => p.teamId == widget.teamBId)
-                .take(5)
-                .toList()
-            : const <PlayerGameStatsDto>[];
+    final List<int> teamAPickHeroIds =
+        hasPlayed ? game.teamAHeroIds.take(5).toList() : const <int>[];
+    final List<int> teamBPickHeroIds =
+        hasPlayed ? game.teamBHeroIds.take(5).toList() : const <int>[];
 
     final List<int> teamABans = game?.teamABanHeroIds ?? const <int>[];
     final List<int> teamBBans = game?.teamBBanHeroIds ?? const <int>[];
@@ -82,30 +71,19 @@ class _SeriesGameRowState extends State<SeriesGameRow> {
         isTeamAWinner: isTeamAWinner,
         isTeamBWinner: isTeamBWinner,
       ),
-      child: isWalkover
-          ? SizedBox(
-              height: 50.5,
-              child: SeriesWalkoverGameContent(
-                gameIndex: widget.gameIndex,
-                isTeamAWinner: isTeamAWinner,
-                isTeamBWinner: isTeamBWinner,
-                onTap: widget.onTap != null
-                    ? () => widget.onTap!(widget.gameIndex)
-                    : null,
-              ),
-            )
-          : _buildStandardGameRow(
-              teamAPlayers: teamAPlayers,
-              teamBPlayers: teamBPlayers,
-              teamABans: teamABans,
-              teamBBans: teamBBans,
-              isTeamAWinner: isTeamAWinner,
-              isTeamBWinner: isTeamBWinner,
-              hasPlayed: hasPlayed,
-              isTeamAFp: isTeamAFp,
-              isTeamBFp: isTeamBFp,
-              game: game,
-            ),
+      child: _buildStandardGameRow(
+        teamAPickHeroIds: teamAPickHeroIds,
+        teamBPickHeroIds: teamBPickHeroIds,
+        teamABans: teamABans,
+        teamBBans: teamBBans,
+        isTeamAWinner: isTeamAWinner,
+        isTeamBWinner: isTeamBWinner,
+        hasPlayed: hasPlayed,
+        isWalkover: isWalkover,
+        isTeamAFp: isTeamAFp,
+        isTeamBFp: isTeamBFp,
+        game: game,
+      ),
     );
 
     Widget content;
@@ -198,16 +176,17 @@ class _SeriesGameRowState extends State<SeriesGameRow> {
   }
 
   Widget _buildStandardGameRow({
-    required List<PlayerGameStatsDto> teamAPlayers,
-    required List<PlayerGameStatsDto> teamBPlayers,
+    required List<int> teamAPickHeroIds,
+    required List<int> teamBPickHeroIds,
     required List<int> teamABans,
     required List<int> teamBBans,
     required bool isTeamAWinner,
     required bool isTeamBWinner,
     required bool hasPlayed,
+    required bool isWalkover,
     required bool isTeamAFp,
     required bool isTeamBFp,
-    required MatchGameDto? game,
+    required MatchGameSummaryDto? game,
   }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -229,10 +208,11 @@ class _SeriesGameRowState extends State<SeriesGameRow> {
         const SizedBox(width: 3),
         Expanded(
           child: SeriesTeamPicksBansColumn(
-            players: teamAPlayers,
+            pickHeroIds: teamAPickHeroIds,
             banHeroIds: teamABans,
             isWinner: isTeamAWinner,
             hasPlayed: hasPlayed,
+            isWalkover: isWalkover,
             isFp: isTeamAFp,
             isTeamA: true,
             pickSize: widget.pickSize,
@@ -245,7 +225,7 @@ class _SeriesGameRowState extends State<SeriesGameRow> {
         SeriesGameCenterScore(
           game: game,
           hasPlayed: hasPlayed,
-          isWalkover: false,
+          isWalkover: isWalkover,
           isTeamAWinner: isTeamAWinner,
           isTeamBWinner: isTeamBWinner,
         ),
@@ -254,10 +234,11 @@ class _SeriesGameRowState extends State<SeriesGameRow> {
         const SizedBox(width: 5),
         Expanded(
           child: SeriesTeamPicksBansColumn(
-            players: teamBPlayers,
+            pickHeroIds: teamBPickHeroIds,
             banHeroIds: teamBBans,
             isWinner: isTeamBWinner,
             hasPlayed: hasPlayed,
+            isWalkover: isWalkover,
             isFp: isTeamBFp,
             isTeamA: false,
             pickSize: widget.pickSize,

@@ -9,52 +9,6 @@ void main() {
       final json = <String, dynamic>{
         'isConfigured': true,
         'fetchedAtUtc': '2026-11-19T06:50:00Z',
-        'liveMatches': [
-          {
-            'matchId': 1001,
-            'tournamentId': 500,
-            'tournamentName': 'DreamLeague — Season 25 — Playoffs',
-            'leagueName': 'DreamLeague',
-            'leagueLogoUrl': 'https://cdn.example.com/dl.png',
-            'tier': 'S',
-            'tierLabel': 'MAJOR',
-            'status': 'Live',
-            'format': 'BO3',
-            'scheduledAtUtc': '2026-11-19T06:00:00Z',
-            'teamA': {
-              'teamId': 10,
-              'name': 'Team Liquid',
-              'acronym': 'TL',
-              'logoUrl': 'https://cdn.example.com/tl.png',
-            },
-            'teamB': {
-              'teamId': 20,
-              'name': 'Team Spirit',
-              'acronym': 'TS',
-              'logoUrl': 'https://cdn.example.com/ts.png',
-            },
-            'scoreTeamA': 1,
-            'scoreTeamB': 0,
-            'streams': [
-              {
-                'platform': 'Twitch',
-                'language': 'pt',
-                'languageLabel': 'PT-BR',
-                'isOfficial': true,
-                'isMain': false,
-                'url': 'https://www.twitch.tv/esl_dota2',
-              },
-              {
-                'platform': 'YouTube',
-                'language': 'en',
-                'languageLabel': 'EN',
-                'isOfficial': true,
-                'isMain': true,
-                'url': 'https://www.youtube.com/watch?v=abc123',
-              },
-            ],
-          },
-        ],
         'tournaments': [
           {
             'tournamentId': 500,
@@ -70,11 +24,6 @@ void main() {
             'liveMatches': [
               {
                 'matchId': 1001,
-                'tournamentId': 500,
-                'tournamentName': 'DreamLeague — Season 25 — Playoffs',
-                'leagueName': 'DreamLeague',
-                'tier': 'S',
-                'tierLabel': 'MAJOR',
                 'status': 'Live',
                 'format': 'BO3',
                 'scheduledAtUtc': '2026-11-19T06:00:00Z',
@@ -90,6 +39,14 @@ void main() {
                     'isOfficial': true,
                     'isMain': false,
                     'url': 'https://www.twitch.tv/esl_dota2',
+                  },
+                  {
+                    'platform': 'YouTube',
+                    'language': 'en',
+                    'languageLabel': 'EN',
+                    'isOfficial': true,
+                    'isMain': true,
+                    'url': 'https://www.youtube.com/watch?v=abc123',
                   },
                 ],
               },
@@ -146,12 +103,10 @@ void main() {
       expect(major.tierIcon, Icons.workspace_premium_rounded);
 
       final majorMatch = major.liveMatches.first;
-      expect(majorMatch.tier, 'S');
-      expect(majorMatch.tierLabel, 'MAJOR');
-      expect(majorMatch.tierBadgeText, 'MAJOR • S');
+      expect(majorMatch.isLive, isTrue);
       expect(majorMatch.scoreLabel, '1 : 0');
 
-      final streams = overview.liveMatches.first.streams;
+      final streams = majorMatch.streams;
       expect(streams[0].displayLabel, 'Twitch • PT-BR');
       expect(streams[0].accentColor, AppColors.streamTwitch);
       expect(streams[1].displayLabel, 'YouTube • EN');
@@ -167,9 +122,7 @@ void main() {
       expect(tierA.tierIcon, Icons.emoji_events_outlined);
 
       final tierAMatch = tierA.upcomingMatches.first;
-      expect(tierAMatch.tier, 'A');
-      expect(tierAMatch.tierLabel, 'PRO TIER A');
-      expect(tierAMatch.tierBadgeText, 'PRO TIER A');
+      expect(tierAMatch.isUpcoming, isTrue);
       expect(tierAMatch.teamB.displayAcronym, 'BT');
     });
 
@@ -185,8 +138,6 @@ void main() {
             'liveMatches': [
               {
                 'matchId': 10,
-                'tier': 'S',
-                'tierLabel': null,
                 'status': 'Live',
               },
             ],
@@ -199,8 +150,6 @@ void main() {
             'upcomingMatches': [
               {
                 'matchId': 20,
-                'tier': 'A',
-                'tierLabel': null,
                 'status': 'Upcoming',
               },
             ],
@@ -213,12 +162,12 @@ void main() {
       final sGroup = overview.tournaments[0];
       expect(sGroup.tier, 'S');
       expect(sGroup.tierLabel, 'MAJOR');
-      expect(sGroup.liveMatches.first.tierLabel, 'MAJOR');
+      expect(sGroup.liveMatches.first.isLive, isTrue);
 
       final aGroup = overview.tournaments[1];
       expect(aGroup.tier, 'A');
       expect(aGroup.tierLabel, 'PRO TIER A');
-      expect(aGroup.upcomingMatches.first.tierLabel, 'PRO TIER A');
+      expect(aGroup.upcomingMatches.first.isUpcoming, isTrue);
     });
   });
 }

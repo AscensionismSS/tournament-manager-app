@@ -1,5 +1,7 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import '../../../../../core/shared_widgets/dota_item_widgets.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../../core/shared_widgets/dota/dota_item_widgets.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/utils/dota_item_helper.dart';
 import '../../../../draft/models/draft_team_dto.dart';
@@ -211,19 +213,15 @@ class GameTeamStatsSection extends StatelessWidget {
             builder: (context, constraints) {
               final needsScroll = constraints.maxWidth < minTableWidth;
               final tableWidget = switch (currentTab) {
-                GameStatsTab.general => _buildGeneralTable(),
-                GameStatsTab.objectives => _buildObjectivesTable(),
-                GameStatsTab.items => _buildItemsTable(),
+                GameStatsTab.general => _buildGeneralTable(context),
+                GameStatsTab.objectives => _buildObjectivesTable(context),
+                GameStatsTab.items => _buildItemsTable(context),
               };
 
               if (needsScroll) {
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: SizedBox(
-                    width: minTableWidth,
-                    child: tableWidget,
-                  ),
+                return _HorizontalScrollTableWrapper(
+                  minTableWidth: minTableWidth,
+                  child: tableWidget,
                 );
               }
               return tableWidget;
@@ -243,10 +241,29 @@ class GameTeamStatsSection extends StatelessWidget {
     );
   }
 
+  String? _platformNickFor(PlayerGameStatsDto p, int index) {
+    final raw = p.playerName?.trim();
+    if (raw != null && raw.isNotEmpty) return raw;
+    final resolved = p.resolveDisplayName(
+      draftTeams: draftTeams,
+      teamId: teamId,
+      playerIndex: index,
+      useSteamName: false,
+    );
+    if (resolved.startsWith('Jogador ')) return null;
+    return resolved;
+  }
+
+  void _openPlayerProfile(BuildContext context, String playerNick) {
+    if (playerNick.trim().isEmpty) return;
+    Navigator.of(context).pop();
+    context.push('/players/${Uri.encodeComponent(playerNick.trim())}');
+  }
+
   // -------------------------------------------------------------
   // ABA 1: GERAL (K/D/A, Net Worth, GPM, XPM)
   // -------------------------------------------------------------
-  Widget _buildGeneralTable() {
+  Widget _buildGeneralTable(BuildContext context) {
     return Table(
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
       columnWidths: const {
@@ -271,18 +288,26 @@ class GameTeamStatsSection extends StatelessWidget {
           ],
         ),
         for (int i = 0; i < players.length; i++)
-          _buildGeneralRow(players[i], i),
+          _buildGeneralRow(context, players[i], i),
       ],
     );
   }
 
-  TableRow _buildGeneralRow(PlayerGameStatsDto p, int index) {
+  TableRow _buildGeneralRow(
+    BuildContext context,
+    PlayerGameStatsDto p,
+    int index,
+  ) {
+    final platformNick = _platformNickFor(p, index);
     return TableRow(
       children: [
         DotaHeroPlayerCell(
           heroId: p.heroId,
           heroName: p.heroName,
           playerName: _playerNameFor(p, index),
+          onPlayerTap: platformNick != null
+              ? () => _openPlayerProfile(context, platformNick)
+              : null,
         ),
         _MetricCell(
           text: p.kdaFormatted,
@@ -314,7 +339,7 @@ class GameTeamStatsSection extends StatelessWidget {
   // -------------------------------------------------------------
   // ABA 2: OBJETIVOS (Dano Heróis, Estruturas, Cura, Wards)
   // -------------------------------------------------------------
-  Widget _buildObjectivesTable() {
+  Widget _buildObjectivesTable(BuildContext context) {
     return Table(
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
       columnWidths: const {
@@ -341,18 +366,26 @@ class GameTeamStatsSection extends StatelessWidget {
           ],
         ),
         for (int i = 0; i < players.length; i++)
-          _buildObjectivesRow(players[i], i),
+          _buildObjectivesRow(context, players[i], i),
       ],
     );
   }
 
-  TableRow _buildObjectivesRow(PlayerGameStatsDto p, int index) {
+  TableRow _buildObjectivesRow(
+    BuildContext context,
+    PlayerGameStatsDto p,
+    int index,
+  ) {
+    final platformNick = _platformNickFor(p, index);
     return TableRow(
       children: [
         DotaHeroPlayerCell(
           heroId: p.heroId,
           heroName: p.heroName,
           playerName: _playerNameFor(p, index),
+          onPlayerTap: platformNick != null
+              ? () => _openPlayerProfile(context, platformNick)
+              : null,
         ),
         _MetricCell(
           text: p.formattedHeroDamage,
@@ -386,7 +419,7 @@ class GameTeamStatsSection extends StatelessWidget {
   // -------------------------------------------------------------
   // ABA 3: ITENS (Inventário, Mochila, Sequência de Neutros & Buffs por Tier, Buffs Aghanim)
   // -------------------------------------------------------------
-  Widget _buildItemsTable() {
+  Widget _buildItemsTable(BuildContext context) {
     return Table(
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
       columnWidths: const {
@@ -410,12 +443,17 @@ class GameTeamStatsSection extends StatelessWidget {
             _TableHeaderCell('BUFFS', alignment: Alignment.center),
           ],
         ),
-        for (int i = 0; i < players.length; i++) _buildItemsRow(players[i], i),
+        for (int i = 0; i < players.length; i++)
+          _buildItemsRow(context, players[i], i),
       ],
     );
   }
 
-  TableRow _buildItemsRow(PlayerGameStatsDto p, int index) {
+  TableRow _buildItemsRow(
+    BuildContext context,
+    PlayerGameStatsDto p,
+    int index,
+  ) {
     final tiers = p.neutralTierProgression
         .map(
           (t) => DotaNeutralTierData(
@@ -427,12 +465,16 @@ class GameTeamStatsSection extends StatelessWidget {
         )
         .toList();
 
+    final platformNick = _platformNickFor(p, index);
     return TableRow(
       children: [
         DotaHeroPlayerCell(
           heroId: p.heroId,
           heroName: p.heroName,
           playerName: _playerNameFor(p, index),
+          onPlayerTap: platformNick != null
+              ? () => _openPlayerProfile(context, platformNick)
+              : null,
         ),
         // 1. 6 Slots Principais
         Container(
@@ -674,6 +716,62 @@ class _SegmentButton extends StatelessWidget {
               letterSpacing: 0.4,
               color: isSelected ? AppColors.background : AppColors.textSecondary,
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Wrapper com Scrollbar horizontal visível e arrastável para tabelas em telas estreitas.
+class _HorizontalScrollTableWrapper extends StatefulWidget {
+  final double minTableWidth;
+  final Widget child;
+
+  const _HorizontalScrollTableWrapper({
+    required this.minTableWidth,
+    required this.child,
+  });
+
+  @override
+  State<_HorizontalScrollTableWrapper> createState() =>
+      _HorizontalScrollTableWrapperState();
+}
+
+class _HorizontalScrollTableWrapperState
+    extends State<_HorizontalScrollTableWrapper> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(
+        dragDevices: const {
+          PointerDeviceKind.touch,
+          PointerDeviceKind.mouse,
+          PointerDeviceKind.trackpad,
+          PointerDeviceKind.stylus,
+        },
+      ),
+      child: Scrollbar(
+        controller: _scrollController,
+        thumbVisibility: true,
+        trackVisibility: true,
+        interactive: true,
+        child: SingleChildScrollView(
+          controller: _scrollController,
+          scrollDirection: Axis.horizontal,
+          physics: const ClampingScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 10),
+          child: SizedBox(
+            width: widget.minTableWidth,
+            child: widget.child,
           ),
         ),
       ),

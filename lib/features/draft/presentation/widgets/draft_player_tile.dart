@@ -208,7 +208,6 @@ class DraftPlayerTile extends StatelessWidget {
           DotaRankMedal(
             rankTier: player.rankTier?.toString() ?? '',
             rankStars: player.rankStars,
-            leaderboardRank: player.leaderboardRank,
             size: 18,
             showBadgeNumber: false,
           ),

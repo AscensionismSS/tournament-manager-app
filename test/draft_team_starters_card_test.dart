@@ -5,6 +5,7 @@ import 'package:tournament_creator_front/core/shared_widgets/shared_widgets.dart
 import 'package:tournament_creator_front/features/draft/models/draft_player_dto.dart';
 import 'package:tournament_creator_front/features/draft/models/draft_team_dto.dart';
 import 'package:tournament_creator_front/features/draft/presentation/widgets/draft_team_starters_card.dart';
+import 'package:tournament_creator_front/features/draft/presentation/widgets/draft_turn_hud_banners.dart';
 
 void main() {
   const testCaptain = DraftPlayerDto(
@@ -299,6 +300,137 @@ void main() {
     // 3. O placeholder de próximo pick não deve disputar atenção nem exibir 'Próximo Pick'
     expect(find.text('Próximo Pick (Selecione no Bucket [+])'), findsNothing);
     expect(find.text('Vaga Titular #3 — Aguardando Pick...'), findsOneWidget);
+  });
+
+  testWidgets('DraftTeamStartersCard hides CANCELAR and shows read-only substitution message when canManage is false', (tester) async {
+    await tester.pumpWidget(
+      buildSubject(
+        team: teamWithCaptainAndOneStarter,
+        isSubstituting: true,
+        substitutingPlayerId: 'p2',
+        canManage: false,
+        onCancelSubstitution: null,
+      ),
+    );
+
+    expect(find.text('CANCELAR'), findsNothing);
+    expect(find.text('Selecione no Bucket [+]'), findsNothing);
+    expect(
+      find.text('Jogador em substituição — Aguardando Admin...'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Draft HUD banners show read-only admin wait messages when canManage is false', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              DraftReservesHudBanner(
+                reserveTeam: teamWithCaptainAndOneStarter,
+                isSubstituting: true,
+                isDraftCompleted: false,
+                canManage: false,
+              ),
+              DraftReservesHudBanner(
+                reserveTeam: teamWithCaptainAndOneStarter,
+                isSubstituting: false,
+                isDraftCompleted: false,
+                canManage: false,
+              ),
+              DraftSnakeTurnHudBanner(
+                turnTeam: teamWithCaptainAndOneStarter,
+                isPausedForSubstitution: true,
+                canManage: false,
+              ),
+              DraftSnakeTurnHudBanner(
+                turnTeam: teamWithCaptainAndOneStarter,
+                canManage: false,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.textContaining(
+        'Aguardando o administrador selecionar o substituto...',
+        findRichText: true,
+      ),
+      findsNWidgets(2),
+    );
+    expect(
+      find.textContaining(
+        'Aguardando o administrador alocar os reservas e finalizar o Draft.',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        'Aguardando o administrador escolher o titular.',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        'Bucket [+]',
+        findRichText: true,
+      ),
+      findsNothing,
+    );
+    expect(
+      find.textContaining(
+        'clique em CANCELAR na equipe',
+        findRichText: true,
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('DraftSnakeTurnHudBanner shows complete starters message for admin and player', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              DraftSnakeTurnHudBanner(
+                turnTeam: null,
+                isStartersComplete: true,
+                canManage: true,
+              ),
+              DraftSnakeTurnHudBanner(
+                turnTeam: null,
+                isStartersComplete: true,
+                canManage: false,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.textContaining('TITULARES COMPLETOS:', findRichText: true),
+      findsNWidgets(2),
+    );
+    expect(
+      find.textContaining(
+        'Você já pode avançar para a próxima fase ou realizar substituições.',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        'Aguardando o administrador avançar para a próxima fase.',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
   });
 }
 

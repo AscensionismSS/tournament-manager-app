@@ -7,12 +7,14 @@ class AdminMembersTabSwitcher extends StatelessWidget {
   final AdminMembersTab activeTab;
   final ValueChanged<AdminMembersTab> onTabChanged;
   final int pendingRequestsCount;
+  final bool canViewRecoveryRequests;
 
   const AdminMembersTabSwitcher({
     super.key,
     required this.activeTab,
     required this.onTabChanged,
     this.pendingRequestsCount = 0,
+    this.canViewRecoveryRequests = false,
   });
 
   @override
@@ -35,13 +37,15 @@ class AdminMembersTabSwitcher extends StatelessWidget {
             icon: Icons.people_alt_rounded,
             badgeCount: null,
           ),
-          const SizedBox(width: 6),
-          _buildTabButton(
-            tab: AdminMembersTab.recoveryRequests,
-            label: 'Solicitações de Troca de Steam',
-            icon: Icons.vpn_key_rounded,
-            badgeCount: pendingRequestsCount,
-          ),
+          if (canViewRecoveryRequests) ...[
+            const SizedBox(width: 6),
+            _buildTabButton(
+              tab: AdminMembersTab.recoveryRequests,
+              label: 'Solicitações de Troca de Steam',
+              icon: Icons.vpn_key_rounded,
+              badgeCount: pendingRequestsCount,
+            ),
+          ],
         ],
       ),
     );

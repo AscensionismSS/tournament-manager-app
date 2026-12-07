@@ -5,8 +5,8 @@ import '../feedback/app_feedback.dart';
 import '../theme/theme.dart';
 import '../utils/safe_url_launcher.dart';
 import 'app_avatar.dart';
-import 'dota_rank_medal.dart';
-import 'dota_role_icons.dart';
+import 'dota/dota_rank_medal.dart';
+import 'dota/dota_role_icons.dart';
 
 /// Card unificado e oficial de exibição de Jogadores Competitivos / Membros.
 /// Hierarquia limpa em 2 zonas:
@@ -22,6 +22,7 @@ class AppPlayerCard extends StatefulWidget {
   final String? steamId;
   final String? openDotaUrl;
   final String? steamProfileUrl;
+  final String? twitchChannelUrl;
   final String? subtitle;
   final List<String> roles;
   final String? preferredRole;
@@ -33,6 +34,8 @@ class AppPlayerCard extends StatefulWidget {
   final VoidCallback? onCopySteamId;
   final VoidCallback? onOpenOpenDota;
   final VoidCallback? onOpenSteamProfile;
+  final VoidCallback? onOpenTwitch;
+  final Widget? trailing;
 
   const AppPlayerCard({
     super.key,
@@ -46,6 +49,7 @@ class AppPlayerCard extends StatefulWidget {
     this.steamId,
     this.openDotaUrl,
     this.steamProfileUrl,
+    this.twitchChannelUrl,
     this.roles = const [],
     this.preferredRole,
     this.isCaptain = false,
@@ -56,6 +60,8 @@ class AppPlayerCard extends StatefulWidget {
     this.onCopySteamId,
     this.onOpenOpenDota,
     this.onOpenSteamProfile,
+    this.onOpenTwitch,
+    this.trailing,
   });
 
   @override
@@ -73,18 +79,27 @@ class _AppPlayerCardState extends State<AppPlayerCard> {
     final bool isUnranked =
         widget.rankDetail.toUpperCase() == 'SEM RANK' || widget.rankDetail.isEmpty;
 
+    final bool showHover = _isHovered && widget.onTap != null;
+
     final Color borderColor = widget.isMe
-        ? AppColors.primaryNeon.withValues(alpha: _isHovered ? 0.95 : 0.72)
+        ? AppColors.primaryNeon.withValues(alpha: showHover ? 0.95 : 0.72)
         : widget.isCaptain
-            ? AppColors.dotaGold.withValues(alpha: _isHovered ? 0.85 : 0.55)
-            : _isHovered
+            ? AppColors.dotaGold.withValues(alpha: showHover ? 0.85 : 0.55)
+            : showHover
                 ? AppColors.dotaGold.withValues(alpha: 0.42)
                 : AppColors.border.withValues(alpha: 0.80);
 
     return RepaintBoundary(
       child: MouseRegion(
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() => _isHovered = false),
+        cursor: widget.onTap != null
+            ? SystemMouseCursors.click
+            : MouseCursor.defer,
+        onEnter: widget.onTap != null
+            ? (_) => setState(() => _isHovered = true)
+            : null,
+        onExit: widget.onTap != null
+            ? (_) => setState(() => _isHovered = false)
+            : null,
         child: Material(
           color: Colors.transparent,
           child: InkWell(
@@ -97,7 +112,7 @@ class _AppPlayerCardState extends State<AppPlayerCard> {
               curve: Curves.easeOutCubic,
               constraints: const BoxConstraints(minHeight: 140),
               decoration: BoxDecoration(
-                color: _isHovered
+                color: showHover
                     ? AppColors.surfaceHighlight.withValues(alpha: 0.55)
                     : colorScheme.surface,
                 borderRadius: BorderRadius.circular(12),
@@ -107,9 +122,9 @@ class _AppPlayerCardState extends State<AppPlayerCard> {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: _isHovered ? 0.34 : 0.18),
-                    blurRadius: _isHovered ? 14 : 6,
-                    offset: Offset(0, _isHovered ? 4 : 2),
+                    color: Colors.black.withValues(alpha: showHover ? 0.34 : 0.18),
+                    blurRadius: showHover ? 14 : 6,
+                    offset: Offset(0, showHover ? 4 : 2),
                   ),
                 ],
               ),
@@ -160,17 +175,20 @@ class _AppPlayerCardState extends State<AppPlayerCard> {
                             avatarUrl: widget.avatarUrl,
                             isCaptain: widget.isCaptain,
                             isMe: widget.isMe,
+                            trailing: widget.trailing,
                           ),
                         ),
 
-                        // Zona 2: Rodapé Sutil com Botões Contornados (ID à esquerda + Ações Steam/OpenDota à direita)
+                        // Zona 2: Rodapé Sutil com Botões Contornados (ID à esquerda + Ações Steam/OpenDota/Twitch à direita)
                         _PlayerCardCompactFooter(
                           steamId: widget.steamId,
                           steamProfileUrl: widget.steamProfileUrl,
                           openDotaUrl: widget.openDotaUrl,
+                          twitchChannelUrl: widget.twitchChannelUrl,
                           onCopySteamId: widget.onCopySteamId,
                           onOpenSteamProfile: widget.onOpenSteamProfile,
                           onOpenOpenDota: widget.onOpenOpenDota,
+                          onOpenTwitch: widget.onOpenTwitch,
                         ),
                       ],
                     ),
@@ -314,6 +332,7 @@ class _PlayerCardIdentityBody extends StatelessWidget {
   final String? avatarUrl;
   final bool isCaptain;
   final bool isMe;
+  final Widget? trailing;
 
   const _PlayerCardIdentityBody({
     required this.nickname,
@@ -321,6 +340,7 @@ class _PlayerCardIdentityBody extends StatelessWidget {
     this.avatarUrl,
     required this.isCaptain,
     required this.isMe,
+    this.trailing,
   });
 
   @override
@@ -352,9 +372,7 @@ class _PlayerCardIdentityBody extends StatelessWidget {
                       fontWeight: FontWeight.w900,
                       letterSpacing: 0.3,
                       height: 1.15,
-                      color: isMe
-                          ? AppColors.primaryNeon
-                          : Colors.white,
+                      color: Colors.white,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -379,6 +397,10 @@ class _PlayerCardIdentityBody extends StatelessWidget {
               ],
             ),
           ),
+          if (trailing != null) ...[
+            const SizedBox(width: 12),
+            trailing!,
+          ],
         ],
       ),
     );
@@ -421,22 +443,26 @@ class _PlayerCardIdentityBody extends StatelessWidget {
   }
 }
 
-/// Zona 2: Rodapé Sóbrio e Enxuto (Dota ID copiável discreto + Ações compactas Steam/OpenDota)
+/// Zona 2: Rodapé Sóbrio e Enxuto (Dota ID copiável discreto + Ações compactas Steam/OpenDota/Twitch)
 class _PlayerCardCompactFooter extends StatelessWidget {
   final String? steamId;
   final String? steamProfileUrl;
   final String? openDotaUrl;
+  final String? twitchChannelUrl;
   final VoidCallback? onCopySteamId;
   final VoidCallback? onOpenSteamProfile;
   final VoidCallback? onOpenOpenDota;
+  final VoidCallback? onOpenTwitch;
 
   const _PlayerCardCompactFooter({
     this.steamId,
     this.steamProfileUrl,
     this.openDotaUrl,
+    this.twitchChannelUrl,
     this.onCopySteamId,
     this.onOpenSteamProfile,
     this.onOpenOpenDota,
+    this.onOpenTwitch,
   });
 
   @override
@@ -445,6 +471,9 @@ class _PlayerCardCompactFooter extends StatelessWidget {
     final hasSteam =
         (steamProfileUrl != null && steamProfileUrl!.trim().isNotEmpty) || hasId;
     final hasOpenDota = openDotaUrl != null && openDotaUrl!.trim().isNotEmpty;
+    final hasTwitch =
+        (twitchChannelUrl != null && twitchChannelUrl!.trim().isNotEmpty) ||
+            onOpenTwitch != null;
 
     return Container(
       height: 36,
@@ -473,38 +502,63 @@ class _PlayerCardCompactFooter extends StatelessWidget {
                 color: AppColors.textSecondary.withValues(alpha: 0.45),
               ),
             ),
-          const Spacer(),
-          _CompactExternalLink(
-            icon: Icons.sports_esports_rounded,
-            label: 'Steam',
-            onTap: onOpenSteamProfile ??
-                (hasSteam
-                    ? () {
-                        if (steamProfileUrl != null &&
-                            steamProfileUrl!.trim().isNotEmpty) {
-                          SafeUrlLauncher.open(
-                            context,
-                            steamProfileUrl!,
-                            platformName: 'Steam',
-                          );
-                        } else if (hasId) {
-                          SafeUrlLauncher.openSteamProfile(context, steamId!);
-                        }
-                      }
-                    : null),
-          ),
-          const SizedBox(width: 6),
-          _CompactExternalLink(
-            icon: Icons.bar_chart_rounded,
-            label: 'OpenDota',
-            onTap: onOpenOpenDota ??
-                (hasOpenDota
-                    ? () => SafeUrlLauncher.open(
-                          context,
-                          openDotaUrl!,
-                          platformName: 'OpenDota',
-                        )
-                    : null),
+          const SizedBox(width: 8),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _CompactExternalLink(
+                    icon: Icons.sports_esports_rounded,
+                    label: 'Steam',
+                    onTap: onOpenSteamProfile ??
+                        (hasSteam
+                            ? () {
+                                if (steamProfileUrl != null &&
+                                    steamProfileUrl!.trim().isNotEmpty) {
+                                  SafeUrlLauncher.open(
+                                    context,
+                                    steamProfileUrl!,
+                                    platformName: 'Steam',
+                                  );
+                                } else if (hasId) {
+                                  SafeUrlLauncher.openSteamProfile(
+                                      context, steamId!);
+                                }
+                              }
+                            : null),
+                  ),
+                  const SizedBox(width: 6),
+                  _CompactExternalLink(
+                    icon: Icons.bar_chart_rounded,
+                    label: 'OpenDota',
+                    onTap: onOpenOpenDota ??
+                        (hasOpenDota
+                            ? () => SafeUrlLauncher.open(
+                                  context,
+                                  openDotaUrl!,
+                                  platformName: 'OpenDota',
+                                )
+                            : null),
+                  ),
+                  if (hasTwitch) ...[
+                    const SizedBox(width: 6),
+                    _CompactExternalLink(
+                      icon: Icons.live_tv_rounded,
+                      label: 'Twitch',
+                      onTap: onOpenTwitch ??
+                          () => SafeUrlLauncher.open(
+                                context,
+                                twitchChannelUrl!,
+                                platformName: 'Twitch',
+                              ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         ],
       ),

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 import '../../models/bracket_slot_dto.dart';
-import '../../models/match_series_dto.dart';
+import '../../models/match_series_summary_dto.dart';
 
 /// Card esportivo de um confronto de playoff (SRP).
-/// Projeta de forma passiva (Dumb UI) o [BracketSlotDto] e o [MatchSeriesDto] correspondente.
+/// Projeta de forma passiva (Dumb UI) o [BracketSlotDto] e o [MatchSeriesSummaryDto] correspondente.
 class PlayoffSeriesCard extends StatelessWidget {
   final BracketSlotDto slot;
-  final MatchSeriesDto? match;
+  final MatchSeriesSummaryDto? match;
   final VoidCallback? onTap;
   final double? width;
 

@@ -10,11 +10,8 @@ class LoginRequest {
   });
 
   Map<String, dynamic> toJson() {
-    final cleanIdentifier = identifier.trim();
     return {
-      'identifier': cleanIdentifier,
-      'email': cleanIdentifier, // Compatibilidade caso o endpoint use 'email'
-      'login': cleanIdentifier, // Compatibilidade caso o endpoint use 'login'
+      'identifier': identifier.trim(),
       'password': password,
     };
   }

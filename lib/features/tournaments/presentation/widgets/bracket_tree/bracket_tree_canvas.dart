@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../../core/theme/theme.dart';
 import '../../../models/bracket_slot_dto.dart';
-import '../../../models/match_series_dto.dart';
+import '../../../models/match_series_summary_dto.dart';
 import '../playoff_series_card.dart';
 import 'aegis_champion_card.dart';
 import 'bracket_tree_layout.dart';
@@ -15,10 +15,10 @@ import 'bracket_tree_painter.dart';
 /// ajuste automático à largura da tela e controles flutuantes integrados.
 class BracketTreeCanvas extends StatefulWidget {
   final List<BracketSlotDto> slots;
-  final Map<String, MatchSeriesDto> matchesByCode;
+  final Map<String, MatchSeriesSummaryDto> matchesByCode;
   final String? stageName;
   final Color activeLineColor;
-  final void Function(BracketSlotDto slot, MatchSeriesDto? match)? onSeriesTap;
+  final void Function(BracketSlotDto slot, MatchSeriesSummaryDto? match)? onSeriesTap;
 
   const BracketTreeCanvas({
     super.key,

@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import '../../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../../core/theme/theme.dart';
 import '../../../../../core/utils/safe_url_launcher.dart';
-import '../../../../members/models/member_dto.dart';
+import '../../models/admin_member_dto.dart';
 import '../../../../members/models/recovery_request_dto.dart';
 
 /// Tabela Desktop para Solicitações Pendentes de Troca de Steam.
@@ -16,7 +16,7 @@ class RecoveryRequestsTable extends StatelessWidget {
   final String? processingRequestId;
   final ValueChanged<RecoveryRequestDto> onApprove;
   final ValueChanged<RecoveryRequestDto> onReject;
-  final MemberDto? Function(String userId)? getMember;
+  final AdminMemberDto? Function(String userId)? getMember;
 
   const RecoveryRequestsTable({
     super.key,
@@ -165,7 +165,7 @@ class RecoveryRequestsTable extends StatelessWidget {
   Widget _buildRow(
     BuildContext context,
     RecoveryRequestDto req,
-    MemberDto? member,
+    AdminMemberDto? member,
     bool isProcessing,
   ) {
     // Resolução de dados de Steam: DTO nativo com fallback para o cadastro de membros

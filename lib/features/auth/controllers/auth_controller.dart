@@ -70,6 +70,7 @@ class AuthController extends ChangeNotifier {
       final responseJson = await ApiClient.post(
         ApiEndpoints.authLogin,
         body: request.toJson(),
+        requiresAuth: false,
       );
 
       final response = LoginResponse.fromJson(responseJson);

@@ -8,7 +8,6 @@ class DraftPlayerDto {
   final List<String> roles;
   final String? preferredRole;
   final int? rankTier;
-  final int? leaderboardRank;
   final String? avatarUrl;
   final String? dotaFriendId;
   final String? steamProfileUrl;
@@ -20,7 +19,6 @@ class DraftPlayerDto {
     this.roles = const [],
     this.preferredRole,
     this.rankTier,
-    this.leaderboardRank,
     this.avatarUrl,
     this.dotaFriendId,
     this.steamProfileUrl,
@@ -37,25 +35,11 @@ class DraftPlayerDto {
           const [],
       preferredRole: json['preferredRole']?.toString(),
       rankTier: (json['rankTier'] as num?)?.toInt(),
-      leaderboardRank: (json['leaderboardRank'] as num?)?.toInt(),
       avatarUrl: json['avatarUrl']?.toString(),
       dotaFriendId: json['dotaFriendId']?.toString(),
       steamProfileUrl: json['steamProfileUrl']?.toString(),
     );
   }
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'externalUserId': externalUserId,
-        'roles': roles,
-        'preferredRole': preferredRole,
-        'rankTier': rankTier,
-        'leaderboardRank': leaderboardRank,
-        'avatarUrl': avatarUrl,
-        'dotaFriendId': dotaFriendId,
-        'steamProfileUrl': steamProfileUrl,
-      };
 
   /// Iniciais para avatar
   String get initials {

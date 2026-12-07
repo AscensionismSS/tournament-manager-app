@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/models/system_security_settings.dart';
 import '../../../core/navigation/app_mode.dart';
-import '../../../core/network/api_client.dart';
-import '../../../core/network/api_endpoints.dart';
 import '../../../core/network/signalr_service.dart';
 import '../../../core/network/tournament_events_service.dart';
 import '../../../core/network/tournament_webhook_event_dto.dart';
@@ -12,8 +10,10 @@ import '../../../core/services/system_security_service.dart';
 import '../../../core/shared_widgets/shared_widgets.dart';
 import '../../../core/storage/token_storage.dart';
 import '../../../core/theme/theme.dart';
+import '../../auth/controllers/user_profile_controller.dart';
 import '../../auth/presentation/steam_config_dialog.dart';
 import '../../pro_matches/controllers/pro_matches_controller.dart';
+import '../../tsurus_live/controllers/tsurus_live_controller.dart';
 import 'desktop_sidebar.dart';
 import 'desktop_top_bar.dart';
 
@@ -48,6 +48,7 @@ class _MainShellState extends State<MainShell> {
       _checkSteamLinkStatus();
       _syncUserProfileFromAuthMe();
       ProMatchesController.syncLiveIndicator();
+      TsurusLiveController.syncLiveIndicator();
       TournamentEventsService.instance.startGlobalStream();
       _sseSubscription =
           TournamentEventsService.instance.events.listen(_onTournamentEvent);
@@ -66,7 +67,7 @@ class _MainShellState extends State<MainShell> {
 
   void _onTournamentEvent(TournamentWebhookEventDto evt) {
     if (evt.eventType == 'SecuritySettingsUpdated') {
-      SystemSecurityService.instance.fetchSettings();
+      SystemSecurityService.instance.fetchPublicStatus();
     }
 
     if (!mounted || evt.message.isEmpty) return;
@@ -94,9 +95,7 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _syncUserProfileFromAuthMe() async {
     try {
-      if (!await TokenStorage.hasToken()) return;
-      final data = await ApiClient.get(ApiEndpoints.authMe, requiresAuth: true);
-      await TokenStorage.updateSessionProfile(data);
+      await UserProfileController.syncCurrentProfile();
     } catch (_) {}
   }
 
@@ -132,6 +131,7 @@ class _MainShellState extends State<MainShell> {
     if (route == '/admin/invites') return 'Convites de Acesso';
     if (route == '/admin/tournaments') return 'Criador de Torneios';
     if (route == '/admin/members') return 'Gestão de Membros & Permissões';
+    if (route == '/admin/settings') return 'Configurações do Sistema';
     if (route == '/tournaments') return 'Torneios';
     if (route.startsWith('/tournaments/')) {
       if (route.endsWith('/teams')) return 'Torneio • Equipes';
@@ -142,7 +142,14 @@ class _MainShellState extends State<MainShell> {
       return 'Torneio • Visão Geral';
     }
     if (route.startsWith('/members') || route.startsWith('/teams')) return 'Membros';
+    if (route == '/profile') return 'Meu Perfil';
+    if (route.startsWith('/players/')) {
+      final rawNick = route.substring('/players/'.length);
+      final nick = Uri.decodeComponent(rawNick);
+      return nick.isNotEmpty ? 'Perfil • $nick' : 'Perfil do Jogador';
+    }
     if (route.startsWith('/pro-matches')) return 'Cenário Pro';
+    if (route.startsWith('/live')) return 'Tsurus Live';
     return AppModeState.isAdmin ? 'Convites de Acesso' : 'Início / Dashboard';
   }
 
@@ -158,113 +165,130 @@ class _MainShellState extends State<MainShell> {
       backgroundColor: AppColors.background,
       body: SafeArea(
         bottom: false,
-        child: SizedBox.expand(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 1. NavBar Fixa de ponta a ponta (100% da largura superior com Logo e TSURUS PLUS+)
-              DesktopTopBar(
-                isSidebarOpen: _isSidebarOpen,
-                onToggleSidebar: _toggleSidebar,
-                title: title,
-              ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final shellColumn = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 1. NavBar Fixa de ponta a ponta (100% da largura superior com Logo e TSURUS PLUS+)
+                DesktopTopBar(
+                  isSidebarOpen: _isSidebarOpen,
+                  onToggleSidebar: _toggleSidebar,
+                  title: title,
+                ),
 
-              // 2. Banner Global de Manutenção (Dumb UI reativa)
-              ValueListenableBuilder<SystemSecuritySettings>(
-                valueListenable: SystemSecurityService.instance.settingsNotifier,
-                builder: (context, settings, _) {
-                  if (!settings.maintenanceMode) {
-                    return const SizedBox.shrink();
-                  }
-                  return GlobalNoticeBanner(
-                    message: settings.message,
-                  );
-                },
-              ),
+                // 2. Banner Global de Manutenção (Dumb UI reativa)
+                ValueListenableBuilder<SystemSecuritySettings>(
+                  valueListenable:
+                      SystemSecurityService.instance.settingsNotifier,
+                  builder: (context, settings, _) {
+                    if (!settings.maintenanceMode) {
+                      return const SizedBox.shrink();
+                    }
+                    return GlobalNoticeBanner(
+                      message: settings.message,
+                    );
+                  },
+                ),
 
-              // 3. Área útil abaixo da NavBar: O conteúdo ocupa 100% da tela sem ser empurrado.
-              // A SideBar desliza por cima (overlay) suavemente, eliminando layout shift e lag de reflow.
-              Expanded(
-                child: Stack(
-                  children: [
-                    // Conteúdo da página ocupa sempre a largura total (camada isolada para zero lag)
-                    Positioned.fill(
-                      child: RepaintBoundary(
-                        child: widget.child,
+                // 3. Área útil abaixo da NavBar: O conteúdo ocupa 100% da tela sem ser empurrado.
+                // A SideBar desliza por cima (overlay) suavemente, eliminando layout shift e lag de reflow.
+                Expanded(
+                  child: Stack(
+                    children: [
+                      // Conteúdo da página ocupa sempre a largura total (camada isolada para zero lag)
+                      Positioned.fill(
+                        child: RepaintBoundary(
+                          child: widget.child,
+                        ),
                       ),
-                    ),
 
-                    // Backdrop translúcido com fade suave quando a SideBar estiver aberta.
-                    // Clicar em qualquer ponto do meio da tela fecha a barra lateral.
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        ignoring: !_isSidebarOpen,
-                        child: AnimatedOpacity(
-                          opacity: _isSidebarOpen ? 1.0 : 0.0,
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeOutCubic,
-                          child: GestureDetector(
-                            onTap: _closeSidebar,
-                            behavior: HitTestBehavior.opaque,
-                            child: Container(
-                              color: Colors.black.withValues(alpha: 0.45),
+                      // Backdrop translúcido com fade suave quando a SideBar estiver aberta.
+                      // Clicar em qualquer ponto do meio da tela fecha a barra lateral.
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          ignoring: !_isSidebarOpen,
+                          child: AnimatedOpacity(
+                            opacity: _isSidebarOpen ? 1.0 : 0.0,
+                            duration: const Duration(milliseconds: 200),
+                            curve: Curves.easeOutCubic,
+                            child: GestureDetector(
+                              onTap: _closeSidebar,
+                              behavior: HitTestBehavior.opaque,
+                              child: Container(
+                                color: Colors.black.withValues(alpha: 0.45),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
 
-                    // SideBar deslizando por cima do conteúdo (Overlay)
-                    AnimatedPositioned(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutCubic,
-                      left: _isSidebarOpen ? 0 : -sidebarWidth,
-                      top: 0,
-                      bottom: 0,
-                      width: sidebarWidth,
-                      child: ExcludeFocus(
-                        excluding: !_isSidebarOpen,
-                        child: ExcludeSemantics(
+                      // SideBar deslizando por cima do conteúdo (Overlay)
+                      AnimatedPositioned(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        left: _isSidebarOpen ? 0 : -sidebarWidth,
+                        top: 0,
+                        bottom: 0,
+                        width: sidebarWidth,
+                        child: ExcludeFocus(
                           excluding: !_isSidebarOpen,
-                          child: IgnorePointer(
-                            ignoring: !_isSidebarOpen,
-                            child: RepaintBoundary(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  boxShadow: _isSidebarOpen
-                                      ? [
-                                          BoxShadow(
-                                            color: Colors.black.withValues(alpha: 0.50),
-                                            blurRadius: 16,
-                                            spreadRadius: 1,
-                                            offset: const Offset(4, 0),
-                                          ),
-                                        ]
-                                      : null,
-                                ),
-                                child: DesktopSidebar(
-                                  currentRoute: currentRoute,
-                                  onNavigate: () {
-                                    // No desktop/tablet, a sidebar permanece aberta para permitir
-                                    // navegar entre itens livremente sem piscar nem fechar de repente.
-                                    // Apenas no mobile (< 720px) fecha após o clique para não obstruir a tela.
-                                    final isMobile = MediaQuery.sizeOf(context).width < 720;
-                                    if (isMobile) {
-                                      _closeSidebar();
-                                    }
-                                  },
+                          child: ExcludeSemantics(
+                            excluding: !_isSidebarOpen,
+                            child: IgnorePointer(
+                              ignoring: !_isSidebarOpen,
+                              child: RepaintBoundary(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    boxShadow: _isSidebarOpen
+                                        ? [
+                                            BoxShadow(
+                                              color: Colors.black
+                                                  .withValues(alpha: 0.50),
+                                              blurRadius: 16,
+                                              spreadRadius: 1,
+                                              offset: const Offset(4, 0),
+                                            ),
+                                          ]
+                                        : null,
+                                  ),
+                                  child: DesktopSidebar(
+                                    currentRoute: currentRoute,
+                                    onNavigate: () {
+                                      // No desktop/tablet, a sidebar permanece aberta para permitir
+                                      // navegar entre itens livremente sem piscar nem fechar de repente.
+                                      // Apenas no mobile (< 720px) fecha após o clique para não obstruir a tela.
+                                      final isMobile =
+                                          MediaQuery.sizeOf(context).width < 720;
+                                      if (isMobile) {
+                                        _closeSidebar();
+                                      }
+                                    },
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            );
+
+            if (constraints.maxHeight < 120) {
+              return SingleChildScrollView(
+                child: SizedBox(
+                  height: 120,
+                  width: constraints.maxWidth,
+                  child: shellColumn,
+                ),
+              );
+            }
+
+            return SizedBox.expand(child: shellColumn);
+          },
         ),
       ),
     );

@@ -6,7 +6,7 @@ import '../../../../core/utils/dota_rank_helper.dart';
 import 'bracket_slot_dto.dart';
 import 'tournament_status.dart';
 
-class DraftPlayerSummaryDto {
+class TournamentRegisteredPlayerDto {
   final String id;
   final String name;
   final String? externalUserId;
@@ -17,7 +17,7 @@ class DraftPlayerSummaryDto {
   final String? dotaFriendId;
   final String? steamProfileUrl;
 
-  const DraftPlayerSummaryDto({
+  const TournamentRegisteredPlayerDto({
     required this.id,
     required this.name,
     this.externalUserId,
@@ -29,12 +29,15 @@ class DraftPlayerSummaryDto {
     this.steamProfileUrl,
   });
 
-  factory DraftPlayerSummaryDto.fromJson(Map<String, dynamic> json) {
-    return DraftPlayerSummaryDto(
+  factory TournamentRegisteredPlayerDto.fromJson(Map<String, dynamic> json) {
+    return TournamentRegisteredPlayerDto(
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? 'Jogador',
       externalUserId: json['externalUserId']?.toString(),
-      roles: (json['roles'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
+      roles: (json['roles'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [],
       preferredRole: json['preferredRole']?.toString(),
       rankTier: (json['rankTier'] as num?)?.toInt(),
       avatarUrl: json['avatarUrl']?.toString(),
@@ -98,16 +101,14 @@ class TournamentDto {
   final String? championId;
   final String? championName;
   final DateTime createdAtUtc;
-  final DateTime? startDateUtc;
-  final DateTime? endDateUtc;
-  final String? prizePool;
-  final String? rules;
   final List<TournamentTeamDto> teams;
   final List<BracketSlotDto> bracketSlots;
   final int version;
   final DateTime? lastUpdatedAtUtc;
   final int? registeredPlayerCount;
-  final List<DraftPlayerSummaryDto> draftPlayerPool;
+  final int? minRequiredPlayers;
+  final bool? canStartDraft;
+  final List<TournamentRegisteredPlayerDto> draftPlayerPool;
   final bool canStartTournament;
   final bool isResultSubmissionLocked;
   final String? resultLockReason;
@@ -129,15 +130,13 @@ class TournamentDto {
     this.championId,
     this.championName,
     required this.createdAtUtc,
-    this.startDateUtc,
-    this.endDateUtc,
-    this.prizePool,
-    this.rules,
     this.teams = const [],
     this.bracketSlots = const [],
     this.version = 1,
     this.lastUpdatedAtUtc,
     this.registeredPlayerCount,
+    this.minRequiredPlayers,
+    this.canStartDraft,
     this.draftPlayerPool = const [],
     this.canStartTournament = false,
     this.isResultSubmissionLocked = false,
@@ -159,7 +158,8 @@ class TournamentDto {
       playoffFormat: json['playoffFormat']?.toString() ?? 'SingleElimination',
       groupStageSeriesFormat: json['groupStageSeriesFormat']?.toString(),
       playoffSeriesFormat: json['playoffSeriesFormat']?.toString() ?? 'Bo3',
-      grandFinalSeriesFormat: json['grandFinalSeriesFormat']?.toString() ?? 'Bo5',
+      grandFinalSeriesFormat:
+          json['grandFinalSeriesFormat']?.toString() ?? 'Bo5',
       draftSessionId: json['draftSessionId']?.toString(),
       bannerUrl: json['bannerUrl']?.toString() ?? json['banner']?.toString(),
       championId: json['championId']?.toString(),
@@ -168,10 +168,6 @@ class TournamentDto {
         json['createdAtUtc'],
         fallback: DateTime.now(),
       )!,
-      startDateUtc: AppDateFormatter.tryParse(json['startDateUtc'] ?? json['startDate']),
-      endDateUtc: AppDateFormatter.tryParse(json['endDateUtc'] ?? json['endDate']),
-      prizePool: json['prizePool']?.toString(),
-      rules: json['rules']?.toString() ?? json['regulation']?.toString(),
       teams: rawTeams
           .whereType<Map<String, dynamic>>()
           .map(TournamentTeamDto.fromJson)
@@ -183,13 +179,16 @@ class TournamentDto {
       version: (json['version'] as num?)?.toInt() ?? 1,
       lastUpdatedAtUtc: AppDateFormatter.tryParse(json['lastUpdatedAtUtc']),
       registeredPlayerCount: (json['registeredPlayerCount'] as num?)?.toInt(),
+      minRequiredPlayers: (json['minRequiredPlayers'] as num?)?.toInt(),
+      canStartDraft: json['canStartDraft'] as bool?,
       draftPlayerPool: (json['draftPlayerPool'] as List<dynamic>?)
               ?.whereType<Map<String, dynamic>>()
-              .map(DraftPlayerSummaryDto.fromJson)
+              .map(TournamentRegisteredPlayerDto.fromJson)
               .toList() ??
           const [],
       canStartTournament: json['canStartTournament'] as bool? ?? false,
-      isResultSubmissionLocked: json['isResultSubmissionLocked'] as bool? ?? false,
+      isResultSubmissionLocked:
+          json['isResultSubmissionLocked'] as bool? ?? false,
       resultLockReason: json['resultLockReason']?.toString(),
       resultLockedAtUtc: AppDateFormatter.tryParse(json['resultLockedAtUtc']),
     );
@@ -197,10 +196,10 @@ class TournamentDto {
 
   // --- Getters Utilitários para Dumb UI ---
 
-  String get resultLockReasonLabel =>
-      (resultLockReason != null && resultLockReason!.trim().isNotEmpty)
-          ? resultLockReason!.trim()
-          : 'O envio de novos resultados para este campeonato foi temporariamente suspenso pela organização.';
+  String get resultLockReasonLabel => (resultLockReason != null &&
+          resultLockReason!.trim().isNotEmpty)
+      ? resultLockReason!.trim()
+      : 'O envio de novos resultados para este campeonato foi temporariamente suspenso pela organização.';
 
   int get registeredTeamsCount => teams.length;
 
@@ -220,30 +219,16 @@ class TournamentDto {
 
   String? get resolvedBannerUrl => ApiEndpoints.resolveMediaUrl(bannerUrl);
 
-  bool get hasBanner => resolvedBannerUrl != null && resolvedBannerUrl!.isNotEmpty;
+  bool get hasBanner =>
+      resolvedBannerUrl != null && resolvedBannerUrl!.isNotEmpty;
 
-  String get formattedCreatedAt => AppDateFormatter.formatDateTime(createdAtUtc);
+  String get formattedCreatedAt =>
+      AppDateFormatter.formatDateTime(createdAtUtc);
 
   String get formattedDateOnly => AppDateFormatter.formatDate(createdAtUtc);
 
-  String get startDateLabel =>
-      startDateUtc != null ? AppDateFormatter.formatDate(startDateUtc) : 'A definir';
-
-  String get endDateLabel =>
-      endDateUtc != null ? AppDateFormatter.formatDate(endDateUtc) : 'A definir';
-
   String get periodSummaryLabel =>
-      startDateUtc != null && endDateUtc != null
-          ? '$startDateLabel até $endDateLabel'
-          : (startDateUtc != null ? 'Início: $startDateLabel' : 'Datas a definir');
-
-  String get prizePoolLabel =>
-      prizePool != null && prizePool!.trim().isNotEmpty ? prizePool!.trim() : 'A definir';
-
-  String get rulesLabel =>
-      rules != null && rules!.trim().isNotEmpty
-          ? rules!.trim()
-          : 'O regulamento oficial e as diretrizes da competição serão exibidos aqui.';
+      'Criado em ${AppDateFormatter.formatDate(createdAtUtc)}';
 
   /// Status principal único para exibição limpa no topo do banner
   String get bannerPrimaryStatusLabel => status.label;
@@ -265,7 +250,9 @@ class TournamentDto {
 
   IconData get registrationStatusIcon {
     if (status == TournamentStatus.draft) return Icons.edit_note_rounded;
-    return isRegistrationOpen ? Icons.how_to_reg_rounded : Icons.lock_outline_rounded;
+    return isRegistrationOpen
+        ? Icons.how_to_reg_rounded
+        : Icons.lock_outline_rounded;
   }
 
   Color get registrationStatusColor {
@@ -303,33 +290,46 @@ class TournamentDto {
 
   String get fullFormatSummary => '$formatLabel ($playoffFormatLabel)';
 
+  int get effectiveMinRequiredPlayers => minRequiredPlayers ?? 0;
+
   String get teamsProgressLabel {
     if (hasDraftSession) {
-      if (status == TournamentStatus.registrationOpen ||
-          status == TournamentStatus.draft ||
-          status == TournamentStatus.drafting) {
-        final count = registeredPlayerCount ?? draftPlayerPool.length;
-        return '$count ${count == 1 ? "jogador" : "jogadores"}';
-      }
-      return '$registeredTeamsCount / $teamCount times';
+      final count = registeredPlayerCount ?? draftPlayerPool.length;
+      return '$count / $effectiveMinRequiredPlayers jogadores';
     }
     return '$registeredTeamsCount / $teamCount times';
   }
 
-  int get availableSlots => (teamCount - registeredTeamsCount).clamp(0, teamCount);
+  int get availableSlots =>
+      (teamCount - registeredTeamsCount).clamp(0, teamCount);
 
   bool get isFull => registeredTeamsCount >= teamCount;
 
-  double get occupancyProgress =>
-      teamCount > 0 ? (registeredTeamsCount / teamCount).clamp(0.0, 1.0) : 0.0;
+  double get occupancyProgress {
+    if (hasDraftSession) {
+      final count = registeredPlayerCount ?? draftPlayerPool.length;
+      final minPlayers = effectiveMinRequiredPlayers;
+      return minPlayers > 0 ? (count / minPlayers).clamp(0.0, 1.0) : 0.0;
+    }
+    return teamCount > 0
+        ? (registeredTeamsCount / teamCount).clamp(0.0, 1.0)
+        : 0.0;
+  }
 
-  String get slotsSummaryLabel => isFull
-      ? 'Vagas Esgotadas'
-      : '$availableSlots ${availableSlots == 1 ? "vaga disponível" : "vagas disponíveis"}';
+  String get slotsSummaryLabel {
+    if (hasDraftSession) {
+      return '$teamCount times';
+    }
+    return isFull
+        ? '$teamCount times'
+        : '$availableSlots ${availableSlots == 1 ? "vaga disponível" : "vagas disponíveis"}';
+  }
 
-  bool get hasDraftSession => draftSessionId != null && draftSessionId!.isNotEmpty;
+  bool get hasDraftSession =>
+      draftSessionId != null && draftSessionId!.isNotEmpty;
 
-  String get entryModeLabel => hasDraftSession ? 'Draft de Jogadores' : 'Times Fechados';
+  String get entryModeLabel =>
+      hasDraftSession ? 'Draft de Jogadores' : 'Times Fechados';
 
   IconData get entryModeIcon =>
       hasDraftSession ? Icons.shuffle_rounded : Icons.shield_rounded;
@@ -337,7 +337,8 @@ class TournamentDto {
   Color get entryModeColor =>
       hasDraftSession ? AppColors.primaryNeon : AppColors.dotaGoldLight;
 
-  bool get hasChampion => championName != null && championName!.trim().isNotEmpty;
+  bool get hasChampion =>
+      championName != null && championName!.trim().isNotEmpty;
 
   String get actionCtaLabel =>
       isRegistrationOpen ? 'ACESSAR INSCRIÇÃO' : 'VER CAMPEONATO';

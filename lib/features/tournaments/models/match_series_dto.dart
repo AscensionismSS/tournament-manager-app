@@ -6,6 +6,7 @@ import 'tournament_team_dto.dart';
 class MatchSeriesDto {
   final String id;
   final String tournamentId;
+  final String? tournamentName;
   final String slotCode;
   final String format;
   final String status;
@@ -23,6 +24,7 @@ class MatchSeriesDto {
   const MatchSeriesDto({
     required this.id,
     required this.tournamentId,
+    this.tournamentName,
     required this.slotCode,
     required this.format,
     required this.status,
@@ -49,6 +51,7 @@ class MatchSeriesDto {
     return MatchSeriesDto(
       id: json['id']?.toString() ?? '',
       tournamentId: json['tournamentId']?.toString() ?? '',
+      tournamentName: json['tournamentName']?.toString(),
       slotCode: slot,
       format: json['format']?.toString() ?? 'Bo1',
       status: json['status']?.toString() ?? 'Pending',
@@ -83,11 +86,21 @@ class MatchSeriesDto {
 
   bool get isCompleted => status.toLowerCase() == 'completed';
 
-  bool get isOngoing =>
-      status.toLowerCase() == 'ongoing' ||
-      (!isCompleted && games.isNotEmpty);
+  bool get isCanceled => status.toLowerCase() == 'canceled';
 
-  bool get isPending => status.toLowerCase() == 'pending';
+  bool get isReadyToPlay => status.toLowerCase() == 'readytoplay';
+
+  bool get isOngoing {
+    final s = status.toLowerCase();
+    return s == 'inprogress' ||
+        s == 'ongoing' ||
+        (!isCompleted && !isCanceled && games.isNotEmpty);
+  }
+
+  bool get isPending {
+    final s = status.toLowerCase();
+    return s == 'pending' || s == 'readytoplay';
+  }
 
   bool get isTeamAWinner =>
       winnerTeamId != null && teamAId != null && winnerTeamId == teamAId;
@@ -104,7 +117,9 @@ class MatchSeriesDto {
 
   String get statusBadgeLabel {
     if (isCompleted) return 'FINALIZADO';
+    if (isCanceled) return 'CANCELADA';
     if (isOngoing || games.isNotEmpty) return 'EM ANDAMENTO';
+    if (isReadyToPlay) return 'PRONTO';
     return 'A DEFINIR';
   }
 
@@ -119,11 +134,13 @@ class MatchSeriesDto {
     return 1;
   }
 
-  String get displayTeamA =>
-      teamAName != null && teamAName!.trim().isNotEmpty ? teamAName! : 'A definir';
+  String get displayTeamA => teamAName != null && teamAName!.trim().isNotEmpty
+      ? teamAName!
+      : 'A definir';
 
-  String get displayTeamB =>
-      teamBName != null && teamBName!.trim().isNotEmpty ? teamBName! : 'A definir';
+  String get displayTeamB => teamBName != null && teamBName!.trim().isNotEmpty
+      ? teamBName!
+      : 'A definir';
 
   /// Número máximo de mapas possíveis conforme o formato (MD1 = 1, MD2 = 2, MD3 = 3, MD5 = 5)
   int get maxGames {
@@ -134,12 +151,8 @@ class MatchSeriesDto {
     return 1;
   }
 
-  /// Vitórias necessárias para fechar a série (MD1 = 1, MD3 = 2, MD5 = 3)
-  int get winsNeeded => (maxGames / 2).ceil();
-
-  /// Se a série já foi definida (um time atingiu as vitórias necessárias ou status concluído)
-  bool get isSeriesDecided =>
-      isCompleted || scoreTeamA >= winsNeeded || scoreTeamB >= winsNeeded;
+  /// Se a série já foi oficialmente encerrada pelo backend (Dumb UI estrita)
+  bool get isSeriesDecided => isCompleted;
 
   /// Retorna o mapa jogado pelo número do game (1-based)
   MatchGameDto? gameByNumber(int gameNumber) {

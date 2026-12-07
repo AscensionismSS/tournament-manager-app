@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../../models/bracket_slot_dto.dart';
-import '../../../models/match_series_dto.dart';
+import '../../../models/match_series_summary_dto.dart';
 
 /// Representa um Nó posicionado na árvore de chaveamento.
 class BracketNode {
   final BracketSlotDto slot;
-  final MatchSeriesDto? match;
+  final MatchSeriesSummaryDto? match;
   final double x;
   final double y;
   final double width;

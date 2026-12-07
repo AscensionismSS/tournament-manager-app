@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import '../../../../../core/theme/theme.dart';
-import '../../../models/match_game_dto.dart';
-import '../../../models/player_game_stats_dto.dart';
+import '../../../models/match_game_summary_dto.dart';
 import 'series_hero_slot.dart';
 
 /// Coluna de Picks (5 heróis + moeda FP) e Bans (7 heróis) de uma equipe na linha do mapa.
 class SeriesTeamPicksBansColumn extends StatelessWidget {
-  final List<PlayerGameStatsDto> players;
+  final List<int> pickHeroIds;
   final List<int> banHeroIds;
   final bool isWinner;
   final bool hasPlayed;
+  final bool isWalkover;
   final bool isFp;
   final bool isTeamA;
   final double pickSize;
@@ -17,10 +17,11 @@ class SeriesTeamPicksBansColumn extends StatelessWidget {
 
   const SeriesTeamPicksBansColumn({
     super.key,
-    required this.players,
+    required this.pickHeroIds,
     required this.banHeroIds,
     required this.isWinner,
     required this.hasPlayed,
+    this.isWalkover = false,
     required this.isFp,
     required this.isTeamA,
     required this.pickSize,
@@ -30,65 +31,70 @@ class SeriesTeamPicksBansColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final alignment = isTeamA ? Alignment.centerLeft : Alignment.centerRight;
-    final bool hasDraftDetails = players.isNotEmpty || banHeroIds.isNotEmpty;
+    final bool hasDraftDetails = pickHeroIds.isNotEmpty || banHeroIds.isNotEmpty;
 
-    if (hasPlayed && !hasDraftDetails) {
+    if (hasPlayed && (isWalkover || !hasDraftDetails)) {
+      final Color labelColor = isWalkover
+          ? (isWinner
+              ? AppColors.dotaGoldLight.withValues(alpha: 0.85)
+              : AppColors.textSecondary.withValues(alpha: 0.45))
+          : AppColors.textSecondary.withValues(alpha: 0.65);
+
       return SizedBox(
         height: pickSize + 3.5 + banSize,
-        child: Align(
-          alignment: alignment,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: alignment,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (isTeamA) ...[
-                  _FirstPickCoinBadge(isFp: isFp),
-                  const SizedBox(width: 6),
-                ],
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6.5,
+        child: Row(
+          children: [
+            if (isTeamA) ...[
+              _FirstPickCoinBadge(isFp: !isWalkover && isFp),
+              const SizedBox(width: 6),
+            ],
+            Expanded(
+              child: Container(
+                height: double.infinity,
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.canvasSurface.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: isWalkover && isWinner
+                        ? AppColors.dotaGold.withValues(alpha: 0.35)
+                        : AppColors.border.withValues(alpha: 0.45),
+                    width: 0.8,
                   ),
-                  decoration: BoxDecoration(
-                    color: AppColors.canvasSurface.withValues(alpha: 0.45),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: AppColors.border.withValues(alpha: 0.45),
-                      width: 0.8,
-                    ),
-                  ),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.edit_note_rounded,
-                        size: 13.5,
-                        color: AppColors.textSecondary.withValues(alpha: 0.55),
+                        isWalkover
+                            ? Icons.flag_rounded
+                            : Icons.edit_note_rounded,
+                        size: isWalkover ? 12.5 : 13.5,
+                        color: labelColor,
                       ),
                       const SizedBox(width: 5),
                       Text(
-                        'SEM DETALHES DE DRAFT',
+                        isWalkover ? 'W.O.' : 'RESULTADO MANUAL',
                         style: TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.4,
-                          color:
-                              AppColors.textSecondary.withValues(alpha: 0.60),
+                          color: labelColor,
                         ),
                       ),
                     ],
                   ),
                 ),
-                if (!isTeamA) ...[
-                  const SizedBox(width: 6),
-                  _FirstPickCoinBadge(isFp: isFp),
-                ],
-              ],
+              ),
             ),
-          ),
+            if (!isTeamA) ...[
+              const SizedBox(width: 6),
+              _FirstPickCoinBadge(isFp: !isWalkover && isFp),
+            ],
+          ],
         ),
       );
     }
@@ -110,16 +116,14 @@ class SeriesTeamPicksBansColumn extends StatelessWidget {
                   const SizedBox(width: 3),
                 ],
                 ...List.generate(5, (index) {
-                  final bool hasPlayer = index < players.length;
-                  final PlayerGameStatsDto? player =
-                      hasPlayer ? players[index] : null;
+                  final bool hasHero = index < pickHeroIds.length;
+                  final int? heroId = hasHero ? pickHeroIds[index] : null;
 
                   return Padding(
                     padding: EdgeInsets.only(right: index < 4 ? 1.5 : 0),
-                    child: hasPlayer && hasPlayed
+                    child: hasHero && hasPlayed
                         ? SeriesHeroSlot(
-                            heroId: player?.heroId,
-                            heroName: player?.heroName,
+                            heroId: heroId,
                             isWinner: isWinner,
                             size: pickSize,
                           )
@@ -166,7 +170,7 @@ class SeriesTeamPicksBansColumn extends StatelessWidget {
 
 /// Bloco central da linha do mapa exibindo Duração (MM:SS) e Placar de Abates (Kills).
 class SeriesGameCenterScore extends StatelessWidget {
-  final MatchGameDto? game;
+  final MatchGameSummaryDto? game;
   final bool hasPlayed;
   final bool isWalkover;
   final bool isTeamAWinner;
@@ -191,11 +195,15 @@ class SeriesGameCenterScore extends StatelessWidget {
         children: [
           Text(
             game?.formattedDuration ?? '--:--',
-            style: const TextStyle(
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(
               fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textSecondary,
-              letterSpacing: 0.2,
+              fontWeight: isWalkover ? FontWeight.w800 : FontWeight.w700,
+              color:
+                  isWalkover ? AppColors.dotaGoldLight : AppColors.textSecondary,
+              letterSpacing: isWalkover ? 0.4 : 0.2,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           const SizedBox(height: 3.5),
@@ -206,16 +214,19 @@ class SeriesGameCenterScore extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 SizedBox(
-                  width: 20,
+                  width: 28,
                   child: Text(
                     !hasPlayed || isWalkover ? '-' : '${game!.teamAKills}',
                     textAlign: TextAlign.right,
+                    maxLines: 1,
+                    softWrap: false,
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: isTeamAWinner && !isWalkover
                           ? FontWeight.w900
                           : FontWeight.w700,
                       letterSpacing: 0.3,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       color: isTeamAWinner && !isWalkover
                           ? AppColors.dotaGoldLight
                           : (hasPlayed
@@ -239,16 +250,19 @@ class SeriesGameCenterScore extends StatelessWidget {
                   ),
                 ),
                 SizedBox(
-                  width: 20,
+                  width: 28,
                   child: Text(
                     !hasPlayed || isWalkover ? '-' : '${game!.teamBKills}',
                     textAlign: TextAlign.left,
+                    maxLines: 1,
+                    softWrap: false,
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: isTeamBWinner && !isWalkover
                           ? FontWeight.w900
                           : FontWeight.w700,
                       letterSpacing: 0.3,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       color: isTeamBWinner && !isWalkover
                           ? AppColors.dotaGoldLight
                           : (hasPlayed
@@ -347,178 +361,6 @@ class SeriesGameWinnerIndicator extends StatelessWidget {
           children: isLeft
               ? [wBadge, const SizedBox(width: 3.0), verticalBar]
               : [verticalBar, const SizedBox(width: 3.0), wBadge],
-        ),
-      ),
-    );
-  }
-}
-
-/// Conteúdo especializado da linha quando o mapa foi decidido por W.O.
-class SeriesWalkoverGameContent extends StatelessWidget {
-  final int gameIndex;
-  final bool isTeamAWinner;
-  final bool isTeamBWinner;
-  final VoidCallback? onTap;
-
-  const SeriesWalkoverGameContent({
-    super.key,
-    required this.gameIndex,
-    required this.isTeamAWinner,
-    required this.isTeamBWinner,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        SizedBox(
-          width: 22,
-          child: Text(
-            'G$gameIndex',
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.5,
-              color: isTeamAWinner
-                  ? AppColors.dotaGoldLight
-                  : AppColors.textSecondary.withValues(alpha: 0.85),
-            ),
-          ),
-        ),
-        const SizedBox(width: 4),
-        Expanded(
-          child: Align(
-            alignment: Alignment.center,
-            child: _WalkoverTeamBadge(isWinner: isTeamAWinner),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const Text(
-                '--:--',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textSecondary,
-                  letterSpacing: 0.2,
-                ),
-              ),
-              const SizedBox(height: 3.5),
-              Text(
-                '-  -  -',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textSecondary.withValues(alpha: 0.45),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Align(
-            alignment: Alignment.center,
-            child: _WalkoverTeamBadge(isWinner: isTeamBWinner),
-          ),
-        ),
-        const SizedBox(width: 4),
-        SizedBox(
-          width: 20,
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onTap,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Icon(
-                  Icons.chevron_right_rounded,
-                  size: 16,
-                  color: isTeamBWinner
-                      ? AppColors.dotaGoldLight
-                      : AppColors.textSecondary.withValues(alpha: 0.65),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _WalkoverTeamBadge extends StatelessWidget {
-  final bool isWinner;
-
-  const _WalkoverTeamBadge({required this.isWinner});
-
-  @override
-  Widget build(BuildContext context) {
-    if (isWinner) {
-      return FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7.0),
-          decoration: BoxDecoration(
-            color: AppColors.dotaGold.withValues(alpha: 0.16),
-            borderRadius: BorderRadius.circular(6.0),
-            border: Border.all(
-              color: AppColors.dotaGoldLight.withValues(alpha: 0.85),
-              width: 1.0,
-            ),
-          ),
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.workspace_premium_rounded,
-                size: 14,
-                color: AppColors.dotaGoldLight,
-              ),
-              SizedBox(width: 6.0),
-              Text(
-                'VENCEDOR POR W.O.',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.dotaGoldLight,
-                  letterSpacing: 0.4,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7.0),
-        decoration: BoxDecoration(
-          color: AppColors.canvasSurface.withValues(alpha: 0.35),
-          borderRadius: BorderRadius.circular(6.0),
-          border: Border.all(
-            color: AppColors.border.withValues(alpha: 0.35),
-            width: 0.8,
-          ),
-        ),
-        child: Text(
-          'DERROTA POR W.O.',
-          style: TextStyle(
-            fontSize: 10.0,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textSecondary.withValues(alpha: 0.45),
-            letterSpacing: 0.3,
-          ),
         ),
       ),
     );

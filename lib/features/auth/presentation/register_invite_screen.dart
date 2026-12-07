@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/shared_widgets/shared_widgets.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/utils/auth_input_rules.dart';
 import '../controllers/register_invite_controller.dart';
 import 'widgets/register_invite_form.dart';
 import 'widgets/register_invite_invalid_card.dart';
@@ -52,16 +53,12 @@ class _RegisterInviteScreenState extends State<RegisterInviteScreen> {
       invalidFields.add('E-mail (formato válido)');
     }
 
-    if (nick.isEmpty) {
+    if (AuthInputRules.validateDisplayName(nick) != null) {
       invalidFields.add('Nickname');
-    } else if (nick.length < 2) {
-      invalidFields.add('Nickname (mínimo 2 letras)');
     }
 
-    if (pass.isEmpty) {
+    if (AuthInputRules.validateRegisterPassword(pass) != null) {
       invalidFields.add('Senha');
-    } else if (pass.length < 6) {
-      invalidFields.add('Senha (mínimo 6 caracteres)');
     }
 
     if (confirm.isEmpty) {

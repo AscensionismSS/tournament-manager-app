@@ -61,7 +61,7 @@ class DraftBucketPlayerList extends StatelessWidget {
                     crossAxisCount: crossAxisCount,
                     crossAxisSpacing: 8,
                     mainAxisSpacing: 6,
-                    mainAxisExtent: 78,
+                    mainAxisExtent: 86,
                   ),
                   itemBuilder: (context, index) {
                     final player = players[index];

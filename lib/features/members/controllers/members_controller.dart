@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_endpoints.dart';
 import '../../../core/storage/token_storage.dart';
-import '../models/member_dto.dart';
+import '../models/public_member_dto.dart';
 
 /// Controller da Feature de Membros da Comunidade / Times.
 /// Responsável pelo ciclo de vida da busca, gerenciamento de filtros de função e rank,
@@ -14,11 +14,11 @@ class MembersController extends ChangeNotifier {
 
   final TextEditingController searchController = TextEditingController();
 
-  List<MemberDto> _allMembers = [];
-  List<MemberDto> _filteredMembers = [];
-  MemberDto? _myMember;
-  List<MemberDto> _otherMembers = [];
-  List<MemberDto> _visibleOtherMembers = [];
+  List<PublicMemberDto> _allMembers = [];
+  List<PublicMemberDto> _filteredMembers = [];
+  PublicMemberDto? _myMember;
+  List<PublicMemberDto> _otherMembers = [];
+  List<PublicMemberDto> _visibleOtherMembers = [];
 
   int _visibleCount = pageSize;
   bool _isLoadingMore = false;
@@ -43,18 +43,18 @@ class MembersController extends ChangeNotifier {
   String? _currentUserId;
   String? get currentUserId => _currentUserId;
 
-  List<MemberDto> get members => _filteredMembers;
+  List<PublicMemberDto> get members => _filteredMembers;
   int get totalCount => _allMembers.length;
   int get filteredCount => _filteredMembers.length;
 
   /// Card do usuário autenticado atual (pré-computado O(1))
-  MemberDto? get myMember => _myMember;
+  PublicMemberDto? get myMember => _myMember;
 
   /// Demais membros da comunidade (pré-computado O(1))
-  List<MemberDto> get otherMembers => _otherMembers;
+  List<PublicMemberDto> get otherMembers => _otherMembers;
 
   /// Lista paginada para Infinite Scroll de alta performance (pré-computado O(1))
-  List<MemberDto> get visibleOtherMembers => _visibleOtherMembers;
+  List<PublicMemberDto> get visibleOtherMembers => _visibleOtherMembers;
 
   @override
   void notifyListeners() {
@@ -109,7 +109,7 @@ class MembersController extends ChangeNotifier {
       final List<dynamic> listData = rawData is List ? rawData : [];
 
       _allMembers = listData
-          .map((item) => MemberDto.fromJson(item as Map<String, dynamic>))
+          .map((item) => PublicMemberDto.fromJson(item as Map<String, dynamic>))
           .toList();
 
       _applyFilters();
@@ -214,8 +214,8 @@ class MembersController extends ChangeNotifier {
   }
 
   void _rebuildDerivedPartitions() {
-    MemberDto? me;
-    final others = <MemberDto>[];
+    PublicMemberDto? me;
+    final others = <PublicMemberDto>[];
 
     for (final m in _filteredMembers) {
       if (_currentUserId != null && m.userId == _currentUserId && me == null) {

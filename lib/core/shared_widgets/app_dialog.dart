@@ -15,6 +15,7 @@ class AppDialog extends StatelessWidget {
   final double maxWidth;
   final EdgeInsetsGeometry contentPadding;
   final EdgeInsetsGeometry actionsPadding;
+  final Widget? titleBadge;
   final Widget? centerHeader;
   final Widget? trailingHeader;
   final VoidCallback? onClose;
@@ -29,6 +30,7 @@ class AppDialog extends StatelessWidget {
     this.maxWidth = 440,
     this.contentPadding = const EdgeInsets.fromLTRB(20, 18, 20, 18),
     this.actionsPadding = const EdgeInsets.fromLTRB(20, 0, 20, 20),
+    this.titleBadge,
     this.centerHeader,
     this.trailingHeader,
     this.onClose,
@@ -141,11 +143,21 @@ class AppDialog extends StatelessWidget {
                         ),
                       ] else ...[
                         Expanded(
-                          child: Text(
-                            title.toUpperCase(),
-                            style: _headerTitleStyle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  title.toUpperCase(),
+                                  style: _headerTitleStyle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (titleBadge != null) ...[
+                                const SizedBox(width: 8),
+                                titleBadge!,
+                              ],
+                            ],
                           ),
                         ),
                         if (trailingHeader != null)

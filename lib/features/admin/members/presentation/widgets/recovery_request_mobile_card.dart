@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import '../../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../../core/theme/theme.dart';
 import '../../../../../core/utils/safe_url_launcher.dart';
-import '../../../../members/models/member_dto.dart';
+import '../../models/admin_member_dto.dart';
 import '../../../../members/models/recovery_request_dto.dart';
 
 /// Card Mobile para Solicitações de Troca de Steam usando AppCard.
@@ -13,7 +13,7 @@ import '../../../../members/models/recovery_request_dto.dart';
 /// - Tipo, Data, Status e Ação de Aprovação
 class RecoveryRequestMobileCard extends StatelessWidget {
   final RecoveryRequestDto request;
-  final MemberDto? member;
+  final AdminMemberDto? member;
   final bool isProcessing;
   final ValueChanged<RecoveryRequestDto> onApprove;
   final ValueChanged<RecoveryRequestDto> onReject;

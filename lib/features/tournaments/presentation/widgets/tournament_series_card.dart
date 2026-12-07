@@ -3,7 +3,7 @@ import '../../../../core/models/system_security_settings.dart';
 import '../../../../core/services/system_security_service.dart';
 import '../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../core/theme/theme.dart';
-import '../../models/match_series_dto.dart';
+import '../../models/match_series_summary_dto.dart';
 import '../../models/tournament_team_dto.dart';
 import '../../../draft/models/draft_team_dto.dart';
 import 'match_card/series_game_pending_row.dart';
@@ -18,13 +18,13 @@ import 'match_details/game_detail_dialog.dart';
 /// - Pílula centralizada com o placar geral da série (alinhada no mesmo eixo vertical dos mapas)
 /// - Linhas de mapas com G1 na extrema esquerda, Picks, 7 Bans, centro harmônico e seta > na extrema direita
 class TournamentSeriesCard extends StatelessWidget {
-  final MatchSeriesDto match;
+  final MatchSeriesSummaryDto match;
   final bool isMobile;
-  final void Function(MatchSeriesDto match)? onTap;
+  final void Function(MatchSeriesSummaryDto match)? onTap;
   final bool isAdmin;
-  final void Function(MatchSeriesDto match, int gameIndex)? onRecordResult;
-  final void Function(MatchSeriesDto match, int gameIndex)? onEditResult;
-  final void Function(MatchSeriesDto match)? onAdminManage;
+  final void Function(MatchSeriesSummaryDto match, int gameIndex)? onRecordResult;
+  final void Function(MatchSeriesSummaryDto match, int gameIndex)? onEditResult;
+  final void Function(MatchSeriesSummaryDto match)? onAdminManage;
   final double? customCardWidth;
   final List<DraftTeamDto>? draftTeams;
   final List<TournamentTeamDto>? tournamentTeams;
@@ -529,7 +529,7 @@ class TournamentSeriesCard extends StatelessWidget {
                   : null,
               onTap: (gIndex) => GameDetailDialog.show(
                 context,
-                series: match,
+                summarySeries: match,
                 initialGameNumber: gIndex,
                 draftTeams: draftTeams,
                 tournamentTeams: tournamentTeams,

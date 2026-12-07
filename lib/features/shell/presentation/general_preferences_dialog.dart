@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../../core/network/api_client.dart';
-import '../../../core/network/api_endpoints.dart';
+import '../../../core/network/api_client.dart' show ApiException;
 import '../../../core/shared_widgets/shared_widgets.dart';
-import '../../../core/storage/token_storage.dart';
 import '../../../core/theme/theme.dart';
 import '../../auth/models/login_response.dart';
+import '../controllers/general_preferences_controller.dart';
 
 /// Modal de Preferências Gerais exclusivo para administradores (SuperAdmin / TournamentAdmin).
 /// Permite configurar a Página Inicial Preferencial (Modo Jogador vs Painel Admin)
@@ -49,21 +48,10 @@ class _GeneralPreferencesDialogState extends State<GeneralPreferencesDialog> {
   Future<void> _fetchPreferences() async {
     setState(() => _isLoading = true);
     try {
-      final response = await ApiClient.get(
-        ApiEndpoints.adminPreferences,
-        requiresAuth: true,
-      );
-
-      final rawData = response['data'] is Map<String, dynamic>
-          ? response['data'] as Map<String, dynamic>
-          : response;
-
-      final landing = rawData['preferredLandingPage']?.toString() ??
-          rawData['PreferredLandingPage']?.toString();
-
+      final landing = await GeneralPreferencesController.fetchPreferredLandingPage();
       if (landing != null && mounted) {
         setState(() {
-          _selectedMode = (landing.toLowerCase() == 'admin') ? 'Admin' : 'Player';
+          _selectedMode = landing;
         });
       }
     } catch (_) {
@@ -78,16 +66,7 @@ class _GeneralPreferencesDialogState extends State<GeneralPreferencesDialog> {
   Future<void> _savePreferences() async {
     setState(() => _isSaving = true);
     try {
-      await ApiClient.put(
-        ApiEndpoints.adminPreferences,
-        body: {'preferredLandingPage': _selectedMode},
-        requiresAuth: true,
-      );
-
-      // Atualiza o perfil na sessão segura em memória
-      await TokenStorage.updateSessionProfile({
-        'preferredLandingPage': _selectedMode,
-      });
+      await GeneralPreferencesController.savePreferredLandingPage(_selectedMode);
 
       if (mounted) {
         AppFeedback.showSuccess(

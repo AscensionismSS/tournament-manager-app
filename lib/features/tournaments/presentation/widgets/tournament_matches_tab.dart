@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../core/theme/theme.dart';
-import '../../models/match_series_dto.dart';
+import '../../models/match_series_summary_dto.dart';
 import '../../models/tournament_dto.dart';
 import '../../models/tournament_team_dto.dart';
 import '../../../draft/models/draft_team_dto.dart';
@@ -14,12 +14,12 @@ import 'tournament_rules_button.dart';
 /// com filtros integrados por Rodada, Time e Status ('A Definir', 'Em Andamento', 'Finalizado').
 class TournamentMatchesTab extends StatefulWidget {
   final TournamentDto tournament;
-  final List<MatchSeriesDto> matches;
-  final void Function(MatchSeriesDto match)? onMatchTap;
+  final List<MatchSeriesSummaryDto> matches;
+  final void Function(MatchSeriesSummaryDto match)? onMatchTap;
   final bool isAdmin;
-  final void Function(MatchSeriesDto match, int gameIndex)? onRecordResult;
-  final void Function(MatchSeriesDto match, int gameIndex)? onEditResult;
-  final void Function(MatchSeriesDto match)? onAdminManage;
+  final void Function(MatchSeriesSummaryDto match, int gameIndex)? onRecordResult;
+  final void Function(MatchSeriesSummaryDto match, int gameIndex)? onEditResult;
+  final void Function(MatchSeriesSummaryDto match)? onAdminManage;
   final List<DraftTeamDto>? draftTeams;
 
   const TournamentMatchesTab({
@@ -131,7 +131,7 @@ class _TournamentMatchesTabState extends State<TournamentMatchesTab> {
 
     // 4. Construtor dos dados de exibição de rodadas (Partidas de Grupos filtradas + Folgas REAIS filtradas)
     List<_RoundDisplayData> buildRoundSections(
-        List<MatchSeriesDto> allStageMatches) {
+        List<MatchSeriesSummaryDto> allStageMatches) {
       final rounds = allStageMatches.map((m) => m.round).toSet().toList()
         ..sort();
       final result = <_RoundDisplayData>[];
@@ -340,7 +340,7 @@ class _TournamentMatchesTabState extends State<TournamentMatchesTab> {
 class _RoundDisplayData {
   final int round;
   final bool isGroupStage;
-  final List<MatchSeriesDto> matches;
+  final List<MatchSeriesSummaryDto> matches;
   final List<TournamentTeamDto> byeTeams;
 
   const _RoundDisplayData({

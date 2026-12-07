@@ -292,24 +292,24 @@ class _DraftOrderSelectionDialogState extends State<DraftOrderSelectionDialog> {
 
         const SizedBox(height: 18),
 
-        // 5. Rodapé de Ações
+        // 5. Rodapé de Ações (Par simétrico padronizado de 46px)
         Row(
-          mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            AppButton(
-              text: 'VOLTAR',
-              size: AppButtonSize.small,
-              variant: AppButtonVariant.ghost,
-              onPressed: () => Navigator.of(context).pop(false),
+            Expanded(
+              child: AppCancelButton(
+                label: 'VOLTAR',
+                onPressed:
+                    _isSubmitting ? null : () => Navigator.of(context).pop(false),
+              ),
             ),
-            const SizedBox(width: 8),
-            AppButton(
-              text: 'CONFIRMAR ORDEM E INICIAR DRAFT',
-              icon: Icons.play_arrow_rounded,
-              size: AppButtonSize.medium,
-              variant: AppButtonVariant.primary,
-              isLoading: _isSubmitting,
-              onPressed: _handleConfirm,
+            const SizedBox(width: 12),
+            Expanded(
+              child: AppConfirmButton(
+                label: 'CONFIRMAR',
+                icon: Icons.play_arrow_rounded,
+                isLoading: _isSubmitting,
+                onPressed: _handleConfirm,
+              ),
             ),
           ],
         ),

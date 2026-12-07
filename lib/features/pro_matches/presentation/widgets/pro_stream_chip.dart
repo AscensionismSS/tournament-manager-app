@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
-import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/utils/safe_url_launcher.dart';
 import '../../models/pro_matches_dto.dart';
 
 /// Botão compacto para abrir um link externo de transmissão (Twitch, YouTube, Kick, etc.).
@@ -21,38 +20,11 @@ class _ProStreamChipState extends State<ProStreamChip> {
   bool _isHovered = false;
 
   Future<void> _openStream() async {
-    final rawUrl = widget.stream.url.trim();
-    final uri = Uri.tryParse(rawUrl);
-
-    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
-      if (mounted) {
-        AppFeedback.showWarning(
-          context,
-          message: 'Link de transmissão inválido ou indisponível.',
-        );
-      }
-      return;
-    }
-
-    try {
-      final launched = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
-      if (!launched && mounted) {
-        AppFeedback.showError(
-          context,
-          message: 'Não foi possível abrir a transmissão externa.',
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        AppFeedback.showError(
-          context,
-          message: 'Falha ao tentar abrir o link de transmissão.',
-        );
-      }
-    }
+    await SafeUrlLauncher.open(
+      context,
+      widget.stream.url,
+      platformName: widget.stream.displayLabel,
+    );
   }
 
   @override

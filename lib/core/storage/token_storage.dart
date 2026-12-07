@@ -22,7 +22,6 @@ class TokenStorage {
   );
 
   static const String _keyToken = 'auth_jwt_token';
-  static const String _keyRefreshToken = 'auth_refresh_token';
   static const String _keyUserProfile = 'auth_user_profile';
 
   /// Cache em memória do token JWT ativo para acesso síncrono ultra-rápido e zero race condition
@@ -40,19 +39,14 @@ class TokenStorage {
     _inMemoryToken = response.token;
     _isTokenHydrated = true;
     _isProfileHydrated = true;
-    final sanitizedProfile = response.copyWith(token: '', refreshToken: null);
+    final sanitizedProfile = response.copyWith(token: '');
     profileNotifier.value = sanitizedProfile;
 
     if (response.token.isNotEmpty) {
       await _storage.write(key: _keyToken, value: response.token);
     }
-    if (response.refreshToken != null && response.refreshToken!.isNotEmpty) {
-      await _storage.write(key: _keyRefreshToken, value: response.refreshToken);
-    }
 
-    final profileJson = sanitizedProfile.toJson()
-      ..remove('token')
-      ..remove('refreshToken');
+    final profileJson = sanitizedProfile.toJson()..remove('token');
 
     await _storage.write(
       key: _keyUserProfile,
@@ -61,7 +55,10 @@ class TokenStorage {
   }
 
   /// Atualiza os dados do perfil preservando o token JWT ativo e bloqueando sobrescrita de credenciais
-  static Future<LoginResponse> updateSessionProfile(Map<String, dynamic> userDtoJson) async {
+  static Future<LoginResponse> updateSessionProfile(
+    Map<String, dynamic> userDtoJson, {
+    bool allowPrivilegeFields = false,
+  }) async {
     final currentProfile = await getUserProfile();
 
     // Se vier envelopado em 'data'
@@ -69,11 +66,40 @@ class TokenStorage {
         ? Map<String, dynamic>.from(userDtoJson['data'] as Map<String, dynamic>)
         : Map<String, dynamic>.from(userDtoJson);
 
-    // Impede que eventos externos sobrescrevam tokens de sessão
+    // Impede que eventos externos sobrescrevam tokens de sessão ou escalem privilégios na UI
     rawData.remove('token');
-    rawData.remove('refreshToken');
-    if (rawData.containsKey('IsRootOwner') && !rawData.containsKey('isRootOwner')) {
+    if (!allowPrivilegeFields) {
+      rawData.remove('role');
+      rawData.remove('Role');
+      rawData.remove('isRootOwner');
+      rawData.remove('IsRootOwner');
+    } else if (rawData.containsKey('IsRootOwner') && !rawData.containsKey('isRootOwner')) {
       rawData['isRootOwner'] = rawData['IsRootOwner'];
+    }
+
+    // Se o evento indicar explicitamente Steam desvinculada (ex: SteamUnlockedEventDto),
+    // zera os campos legados da Steam/Dota para não preservar o steamId anterior no merge.
+    final bool isExplicitSteamUnlock =
+        rawData['isSteamLinked'] == false || rawData['IsSteamLinked'] == false;
+    if (isExplicitSteamUnlock) {
+      rawData['steamId'] = null;
+      rawData['isSteamLinked'] = false;
+      rawData['isSteamLocked'] = false;
+      rawData['dotaRankTier'] = null;
+      rawData['dotaLeaderboardRank'] = null;
+      rawData['dotaPersonaName'] = null;
+      rawData['dotaAvatarUrl'] = null;
+    }
+
+    // Se o evento/resposta indicar explicitamente Twitch desvinculada,
+    // zera os campos anteriores para não preservar o canal antigo no merge.
+    final bool isExplicitTwitchUnlink =
+        rawData['isTwitchLinked'] == false || rawData['IsTwitchLinked'] == false;
+    if (isExplicitTwitchUnlink) {
+      rawData['twitchLogin'] = null;
+      rawData['twitchChannelUrl'] = null;
+      rawData['isTwitchLinked'] = false;
+      rawData['showInTsurusLive'] = true;
     }
 
     final updated = LoginResponse.fromJson({
@@ -82,9 +108,7 @@ class TokenStorage {
       'token': '',
     });
 
-    final profileJson = updated.toJson()
-      ..remove('token')
-      ..remove('refreshToken');
+    final profileJson = updated.toJson()..remove('token');
 
     await _storage.write(
       key: _keyUserProfile,
@@ -93,6 +117,17 @@ class TokenStorage {
     _isProfileHydrated = true;
     profileNotifier.value = updated;
     return updated;
+  }
+
+  /// Limpa explicitamente o vínculo Steam/Dota do perfil em sessão (ex: ReceiveSteamUnlocked)
+  static Future<LoginResponse?> clearSteamLink() async {
+    final currentProfile = await getUserProfile();
+    if (currentProfile == null) return null;
+
+    return updateSessionProfile({
+      'isSteamLinked': false,
+      'isSteamLocked': false,
+    });
   }
 
   /// Verifica se o perfil carregado possui data de expiração vencida localmente
@@ -165,10 +200,10 @@ class TokenStorage {
     return null;
   }
 
-  /// Recupera a Role do usuário autenticado ("SuperAdmin", "TournamentAdmin", "Player")
+  /// Recupera a Role do usuário autenticado ("SuperAdmin", "TournamentAdmin", "User")
   static Future<String> getUserRole() async {
     final profile = await getUserProfile();
-    return profile?.role ?? 'Player';
+    return profile?.role ?? 'User';
   }
 
   /// Remove todos os tokens, dados de sessão e caches de navegação (Logout seguro)
@@ -180,7 +215,6 @@ class TokenStorage {
     AppModeState.reset();
     try {
       await _storage.delete(key: _keyToken);
-      await _storage.delete(key: _keyRefreshToken);
       await _storage.delete(key: _keyUserProfile);
     } catch (_) {}
   }

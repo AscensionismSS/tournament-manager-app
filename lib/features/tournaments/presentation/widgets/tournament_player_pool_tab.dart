@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../core/utils/safe_url_launcher.dart';
 import '../../models/tournament_dto.dart';
@@ -11,7 +12,7 @@ import '../../models/tournament_dto.dart';
 ///   medalha do Dota com estrelas, ícones de funções, Steam ID e botões externos.
 class TournamentPlayerPoolTab extends StatefulWidget {
   final TournamentDto tournament;
-  final void Function(DraftPlayerSummaryDto player)? onOpenProfile;
+  final void Function(TournamentRegisteredPlayerDto player)? onOpenProfile;
 
   const TournamentPlayerPoolTab({
     super.key,
@@ -40,19 +41,26 @@ class _TournamentPlayerPoolTabState extends State<TournamentPlayerPoolTab> {
     super.dispose();
   }
 
-  Future<void> _handleOpenProfile(DraftPlayerSummaryDto player) async {
+  void _handleOpenPlayerProfile(TournamentRegisteredPlayerDto player) {
     if (widget.onOpenProfile != null) {
       widget.onOpenProfile!(player);
       return;
     }
 
+    final nick = player.name.trim();
+    if (nick.isNotEmpty) {
+      context.push('/players/${Uri.encodeComponent(nick)}');
+    }
+  }
+
+  Future<void> _handleOpenSteamProfile(TournamentRegisteredPlayerDto player) async {
     final url = player.computedSteamProfileUrl;
     if (url != null && url.trim().isNotEmpty) {
       await SafeUrlLauncher.launch(url, context: context);
     }
   }
 
-  List<DraftPlayerSummaryDto> get _filteredPlayers {
+  List<TournamentRegisteredPlayerDto> get _filteredPlayers {
     final pool = widget.tournament.draftPlayerPool;
     if (_searchQuery.isEmpty) return pool;
 
@@ -154,7 +162,7 @@ class _TournamentPlayerPoolTabState extends State<TournamentPlayerPoolTab> {
   /// Renderiza com a marca d'água da logo da arena, brilho dourado Aegis,
   /// medalha com estrelas, funções estilizadas e botões externos de perfil.
   Widget _buildPlayerCard({
-    required DraftPlayerSummaryDto player,
+    required TournamentRegisteredPlayerDto player,
   }) {
     return AppPlayerCard(
       nickname: player.name,
@@ -168,9 +176,9 @@ class _TournamentPlayerPoolTabState extends State<TournamentPlayerPoolTab> {
       roles: player.roles,
       preferredRole: player.preferredRole,
       onOpenSteamProfile: player.computedSteamProfileUrl != null
-          ? () => _handleOpenProfile(player)
+          ? () => _handleOpenSteamProfile(player)
           : null,
-      onTap: () => _handleOpenProfile(player),
+      onTap: () => _handleOpenPlayerProfile(player),
     );
   }
 
@@ -178,54 +186,14 @@ class _TournamentPlayerPoolTabState extends State<TournamentPlayerPoolTab> {
     required String title,
     required String message,
   }) {
-    return AppCard(
-      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: Theme.of(context).dividerColor,
-                  width: 1,
-                ),
-              ),
-              child: const Icon(
-                Icons.person_search_rounded,
-                size: 36,
-                color: Colors.white70,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.8,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(height: 6),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Text(
-                message,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: Colors.white70,
-                  height: 1.4,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    final availableHeight =
+        (MediaQuery.sizeOf(context).height - 420).clamp(320.0, 720.0);
+
+    return AppEmptyState(
+      icon: Icons.person_search_rounded,
+      title: title,
+      message: message,
+      minHeight: availableHeight,
     );
   }
 }

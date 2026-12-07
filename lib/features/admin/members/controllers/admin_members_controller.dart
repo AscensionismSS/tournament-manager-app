@@ -3,7 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_endpoints.dart';
-import '../../../members/models/member_dto.dart';
+import '../models/admin_member_dto.dart';
+import '../models/member_status_updated_dto.dart';
 import '../../../members/models/recovery_request_dto.dart';
 
 /// Aba ativa no painel administrativo de gestão
@@ -26,10 +27,10 @@ class AdminMembersController extends ChangeNotifier {
   AdminMembersTab get activeTab => _activeTab;
 
   // Estados de Membros
-  List<MemberDto> _members = [];
-  List<MemberDto> _visibleMembers = [];
-  Map<String, MemberDto> _membersById = {};
-  List<MemberDto> get members => _members;
+  List<AdminMemberDto> _members = [];
+  List<AdminMemberDto> _visibleMembers = [];
+  Map<String, AdminMemberDto> _membersById = {};
+  List<AdminMemberDto> get members => _members;
 
   int _visibleCount = pageSize;
   bool _isLoadingMore = false;
@@ -44,7 +45,7 @@ class AdminMembersController extends ChangeNotifier {
   bool get hasMoreMembers => _visibleCount < _members.length;
 
   /// Membros visíveis pré-fatiados em O(1) para Infinite Scroll sem realocação por linha
-  List<MemberDto> get visibleMembers => _visibleMembers;
+  List<AdminMemberDto> get visibleMembers => _visibleMembers;
 
   @override
   void notifyListeners() {
@@ -121,7 +122,7 @@ class AdminMembersController extends ChangeNotifier {
   }
 
   /// Busca o membro correspondente em O(1) via índice em memória
-  MemberDto? getMemberByUserId(String userId) => _membersById[userId];
+  AdminMemberDto? getMemberByUserId(String userId) => _membersById[userId];
 
   bool _isLoadingRequests = false;
   bool get isLoadingRequests => _isLoadingRequests;
@@ -221,7 +222,7 @@ class AdminMembersController extends ChangeNotifier {
       final bool? hasSteam = _selectedHasSteam;
       final bool? isActive = _selectedIsActive;
 
-      final url = ApiEndpoints.members(
+      final url = ApiEndpoints.adminMembers(
         search: search.isNotEmpty ? search : null,
         role: role,
         hasSteam: hasSteam,
@@ -238,7 +239,7 @@ class AdminMembersController extends ChangeNotifier {
       final List<dynamic> listData = rawData is List ? rawData : <dynamic>[];
 
       _members = listData
-          .map((item) => MemberDto.fromJson(item as Map<String, dynamic>))
+          .map((item) => AdminMemberDto.fromJson(item as Map<String, dynamic>))
           .toList();
       _rebuildMemberIndices();
 
@@ -266,7 +267,7 @@ class AdminMembersController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final url = ApiEndpoints.updateUserStatus(userId);
+      final url = ApiEndpoints.updateAdminMemberStatus(userId);
       final responseJson = await ApiClient.patch(
         url,
         body: {
@@ -278,11 +279,14 @@ class AdminMembersController extends ChangeNotifier {
       );
       if (_isDisposed) return false;
 
-      final updated = MemberDto.fromJson(responseJson);
+      final updated = MemberStatusUpdatedDto.fromJson(responseJson);
 
       final index = _members.indexWhere((m) => m.userId == userId);
       if (index >= 0) {
-        _members[index] = updated;
+        _members[index] = _members[index].copyWith(
+          isActive: updated.isActive,
+          statusReason: updated.statusReason,
+        );
         _rebuildMemberIndices();
       }
 
@@ -367,6 +371,7 @@ class AdminMembersController extends ChangeNotifier {
           personaName: current.personaName,
           type: current.type,
           createdAtUtc: current.createdAtUtc,
+          expiresAtUtc: current.expiresAtUtc,
           isUsed: true,
           usedAtUtc: DateTime.now().toUtc(),
         );
@@ -420,6 +425,7 @@ class AdminMembersController extends ChangeNotifier {
           personaName: current.personaName,
           type: current.type,
           createdAtUtc: current.createdAtUtc,
+          expiresAtUtc: current.expiresAtUtc,
           isUsed: true,
           usedAtUtc: DateTime.now().toUtc(),
         );

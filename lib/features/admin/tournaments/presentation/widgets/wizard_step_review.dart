@@ -43,93 +43,65 @@ class WizardStepReview extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 1. Card de Identidade do Campeonato
+        // 1. Card de Identidade do Campeonato (Banner limpo no topo + Título e Chip abaixo)
         Container(
-          padding: const EdgeInsets.all(14),
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: AppColors.primaryNeon.withValues(alpha: 0.1),
+            color: AppColors.primaryNeon.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: AppColors.primaryNeon.withValues(alpha: 0.5),
               width: 1,
             ),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (state.bannerBytes != null)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    width: 60,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.primaryNeon, width: 1.2),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Image.memory(
-                      state.bannerBytes!,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                )
-              else
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    width: 60,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.border, width: 1.2),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Image.asset(
-                      'assets/images/company_logo.jpg',
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const Icon(
-                        Icons.emoji_events_rounded,
-                        size: 24,
-                        color: AppColors.primaryNeon,
-                      ),
-                    ),
-                  ),
-                ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      state.name.isEmpty ? 'Campeonato sem nome' : state.name,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 3),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        AppBadge(
-                          label: '${state.teamCount} Equipes Competitivas',
-                          customColor: AppColors.dotaGold,
-                          icon: Icons.groups_rounded,
-                        ),
-                        AppBadge(
-                          label: state.enableDraftMode ? 'Draft Ativo' : 'Sem Draft',
-                          customColor: state.enableDraftMode ? AppColors.success : AppColors.textSecondary,
-                          icon: Icons.shuffle_rounded,
-                        ),
-                        if (state.bannerBytes != null || (state.bannerUrl != null && state.bannerUrl!.isNotEmpty))
-                          const AppBadge(
-                            label: 'Banner Anexado',
-                            customColor: AppColors.primaryNeon,
-                            icon: Icons.image_rounded,
+              SizedBox(
+                height: 108,
+                width: double.infinity,
+                child: state.bannerBytes != null
+                    ? Image.memory(
+                        state.bannerBytes!,
+                        fit: BoxFit.cover,
+                      )
+                    : Container(
+                        color: AppColors.surface,
+                        child: Image.asset(
+                          'assets/images/default_tournament_banner.png',
+                          fit: BoxFit.cover,
+                          filterQuality: FilterQuality.high,
+                          errorBuilder: (_, __, ___) => const Center(
+                            child: Icon(
+                              Icons.emoji_events_rounded,
+                              size: 32,
+                              color: AppColors.primaryNeon,
+                            ),
                           ),
-                      ],
+                        ),
+                      ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        state.name.isEmpty ? 'Campeonato sem nome' : state.name,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    AppBadge(
+                      label: '${state.teamCount} Equipes Competitivas',
+                      customColor: AppColors.dotaGold,
+                      icon: Icons.groups_rounded,
                     ),
                   ],
                 ),
@@ -233,34 +205,6 @@ class WizardStepReview extends StatelessWidget {
               ),
             ),
           ],
-        ),
-
-        const SizedBox(height: 14),
-
-        // 3. Aviso de Confirmação Final
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceHighlight.withValues(alpha: 0.3),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppColors.border.withValues(alpha: 0.5), width: 1),
-          ),
-          child: const Row(
-            children: [
-              Icon(Icons.check_circle_outline_rounded, size: 16, color: AppColors.success),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Tudo validado com as regras do backend. Clique em "CRIAR CAMPEONATO" para registrar a competição e liberar inscrições e draft.',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
-                    height: 1.3,
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ],
     );

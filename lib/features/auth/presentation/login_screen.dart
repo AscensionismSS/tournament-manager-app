@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/shared_widgets/shared_widgets.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/utils/auth_input_rules.dart';
 import '../controllers/auth_controller.dart';
 
 /// Tela oficial de Login (POST /api/v1/auth/login).
@@ -44,15 +45,11 @@ class _LoginScreenState extends State<LoginScreen> {
     final password = _controller.passwordController.text;
 
     final invalidFields = <String>[];
-    if (email.isEmpty) {
+    if (AuthInputRules.validateLoginIdentifier(email) != null) {
       invalidFields.add('E-mail ou Usuário');
-    } else if (email.length > 254) {
-      invalidFields.add('Identificador (máximo 254 caracteres)');
     }
-    if (password.isEmpty) {
+    if (AuthInputRules.validateLoginPassword(password) != null) {
       invalidFields.add('Senha');
-    } else if (password.length < 6) {
-      invalidFields.add('Senha (mínimo de 6 caracteres)');
     }
 
     if (invalidFields.isNotEmpty) {
@@ -187,15 +184,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 textInputAction: TextInputAction.next,
                                 prefixIcon: Icons.person_outline_rounded,
                                 onChanged: (_) => _controller.clearError(),
-                                validator: (value) {
-                                  if (value == null || value.trim().isEmpty) {
-                                    return 'Informe o login ou e-mail.';
-                                  }
-                                  if (value.trim().length > 254) {
-                                    return 'O identificador deve ter no máximo 254 caracteres.';
-                                  }
-                                  return null;
-                                },
+                                validator: AuthInputRules.validateLoginIdentifier,
                               ),
                               const SizedBox(height: 16),
 
@@ -224,15 +213,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     onPressed:
                                         _controller.togglePasswordVisibility,
                                   ),
-                                  validator: (value) {
-                                    if (value == null || value.isEmpty) {
-                                      return 'Informe a sua senha.';
-                                    }
-                                    if (value.length < 6) {
-                                      return 'A senha deve ter no mínimo 6 caracteres.';
-                                    }
-                                    return null;
-                                  },
+                                  validator: AuthInputRules.validateLoginPassword,
                                 ),
                               ),
 

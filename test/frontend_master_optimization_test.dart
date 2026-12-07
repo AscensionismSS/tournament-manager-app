@@ -15,7 +15,7 @@ import 'package:tournament_creator_front/features/draft/controllers/draft_contro
 import 'package:tournament_creator_front/features/draft/models/draft_state_snapshot_dto.dart';
 import 'package:tournament_creator_front/features/members/controllers/members_controller.dart';
 import 'package:tournament_creator_front/features/tournaments/models/bracket_slot_dto.dart';
-import 'package:tournament_creator_front/features/tournaments/models/match_series_dto.dart';
+import 'package:tournament_creator_front/features/tournaments/models/match_series_summary_dto.dart';
 import 'package:tournament_creator_front/features/tournaments/presentation/widgets/bracket_tree/bracket_tree_canvas.dart';
 
 void main() {
@@ -349,8 +349,8 @@ void main() {
         }),
       ];
 
-      final matchesByCode = <String, MatchSeriesDto>{
-        'GF': MatchSeriesDto.fromJson({
+      final matchesByCode = <String, MatchSeriesSummaryDto>{
+        'GF': MatchSeriesSummaryDto.fromJson({
           'id': 'm-gf',
           'tournamentId': 't-1',
           'slotCode': 'GF',

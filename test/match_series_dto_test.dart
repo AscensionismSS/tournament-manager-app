@@ -65,17 +65,17 @@ void main() {
       expect(match.matchNumber, 2);
     });
 
-    test('evaluates winsNeeded and isSeriesDecided accurately', () {
+    test('evaluates maxGames and authoritative isSeriesDecided from backend status', () {
       final bo3Ongoing = MatchSeriesDto.fromJson({
         'id': 'm1',
         'slotCode': 'G_R1_M1',
         'format': 'Bo3',
-        'scoreTeamA': 1,
-        'scoreTeamB': 1,
-        'status': 'Ongoing',
+        'scoreTeamA': 2,
+        'scoreTeamB': 0,
+        'status': 'InProgress',
       });
       expect(bo3Ongoing.maxGames, 3);
-      expect(bo3Ongoing.winsNeeded, 2);
+      expect(bo3Ongoing.isOngoing, isTrue);
       expect(bo3Ongoing.isSeriesDecided, isFalse);
 
       final bo3Decided = MatchSeriesDto.fromJson({
@@ -84,9 +84,31 @@ void main() {
         'format': 'Bo3',
         'scoreTeamA': 2,
         'scoreTeamB': 0,
-        'status': 'Ongoing',
+        'status': 'Completed',
       });
       expect(bo3Decided.isSeriesDecided, isTrue);
+    });
+
+    test('handles ReadyToPlay and Canceled statuses accurately', () {
+      final ready = MatchSeriesDto.fromJson({
+        'id': 'm3',
+        'slotCode': 'QF1',
+        'status': 'ReadyToPlay',
+      });
+      expect(ready.isReadyToPlay, isTrue);
+      expect(ready.isPending, isTrue);
+      expect(ready.isCanceled, isFalse);
+      expect(ready.statusBadgeLabel, 'PRONTO');
+
+      final canceled = MatchSeriesDto.fromJson({
+        'id': 'm4',
+        'slotCode': 'QF2',
+        'status': 'Canceled',
+      });
+      expect(canceled.isCanceled, isTrue);
+      expect(canceled.isPending, isFalse);
+      expect(canceled.isOngoing, isFalse);
+      expect(canceled.statusBadgeLabel, 'CANCELADA');
     });
   });
 }

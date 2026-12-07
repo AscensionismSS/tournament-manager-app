@@ -31,6 +31,7 @@ class ApiClient {
   ApiClient._();
 
   static const Duration _timeout = Duration(seconds: 15);
+  static const Duration _uploadTimeout = Duration(seconds: 120);
   static final http.Client _client = http.Client();
   static bool _isHandlingUnauthorized = false;
 
@@ -38,7 +39,7 @@ class ApiClient {
   static Future<Map<String, dynamic>> post(
     String url, {
     Map<String, dynamic>? body,
-    bool requiresAuth = false,
+    bool requiresAuth = true,
   }) async {
     final headers = await _buildHeaders(requiresAuth);
 
@@ -255,7 +256,8 @@ class ApiClient {
         ),
       );
 
-      final streamedResponse = await _client.send(request).timeout(_timeout);
+      final streamedResponse =
+          await _client.send(request).timeout(_uploadTimeout);
       final response = await http.Response.fromStream(streamedResponse);
 
       return await _handleResponse(response, requiresAuth: requiresAuth);
@@ -321,7 +323,11 @@ class ApiClient {
     // Se o token expirou ou é inválido em uma rota autenticada (401 Unauthorized),
     // aciona imediatamente o fluxo automático de logout seguro e redirecionamento.
     if (response.statusCode == 401 && requiresAuth) {
-      await _handleUnauthorized();
+      final rawDetail = bodyJson['detail'] ?? bodyJson['message'] ?? bodyJson['error'];
+      final detailMessage = rawDetail is String && rawDetail.trim().isNotEmpty
+          ? rawDetail.trim()
+          : null;
+      await _handleUnauthorized(detailMessage: detailMessage);
     }
 
     // Tratamento de ProblemDetails (RFC 7807)
@@ -335,7 +341,7 @@ class ApiClient {
   }
 
   /// Trata a expiração da sessão (401): limpa o cache, redireciona para o login e notifica o usuário
-  static Future<void> _handleUnauthorized() async {
+  static Future<void> _handleUnauthorized({String? detailMessage}) async {
     if (_isHandlingUnauthorized) return;
     _isHandlingUnauthorized = true;
 
@@ -351,7 +357,8 @@ class ApiClient {
         AppFeedback.showWarning(
           context,
           title: 'SESSÃO EXPIRADA',
-          message: 'Sua sessão expirou. Por favor, realize o login novamente.',
+          message: detailMessage ??
+              'Sua sessão expirou. Por favor, realize o login novamente.',
         );
       }
     } finally {
@@ -406,6 +413,10 @@ class ApiClient {
         return 'Acesso não autorizado para este recurso.';
       case 404:
         return 'Serviço ou endpoint não encontrado.';
+      case 413:
+        return 'O arquivo ou conteúdo enviado excede o tamanho máximo permitido pelo servidor.';
+      case 429:
+        return 'Muitas requisições em sequência. Aguarde um minuto e tente novamente.';
       case 500:
         return 'Falha interna no servidor. Tente novamente em instantes.';
       default:

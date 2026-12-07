@@ -2,13 +2,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_endpoints.dart';
+import '../../../core/network/signalr_service.dart';
 import '../../../core/network/tournament_events_service.dart';
 import '../../../core/network/tournament_webhook_event_dto.dart';
 import '../../../core/services/system_security_service.dart';
 import '../../../core/storage/token_storage.dart';
 import '../models/tournament_dto.dart';
+import '../models/tournament_result_lock_dto.dart';
 import '../models/tournament_status.dart';
-import '../models/match_series_dto.dart';
+import '../models/match_series_summary_dto.dart';
 import '../models/tournament_standings_dto.dart';
 import '../../draft/models/draft_state_snapshot_dto.dart';
 
@@ -42,7 +44,7 @@ class TournamentGroupTableData {
   final String title;
   final String groupCode;
   final List<TeamStandingDto> rows;
-  final List<MatchSeriesDto> matches;
+  final List<MatchSeriesSummaryDto> matches;
 
   const TournamentGroupTableData({
     required this.title,
@@ -63,11 +65,11 @@ class TournamentDetailsController extends ChangeNotifier {
   List<TeamStandingDto> _standings = [];
   List<TeamStandingDto> get standings => _standings;
 
-  List<MatchSeriesDto> _matches = [];
-  List<MatchSeriesDto> get matches => _matches;
+  List<MatchSeriesSummaryDto> _matches = [];
+  List<MatchSeriesSummaryDto> get matches => _matches;
 
-  Map<String, MatchSeriesDto> _matchesByCode = const {};
-  Map<String, MatchSeriesDto> get matchesByCode => _matchesByCode;
+  Map<String, MatchSeriesSummaryDto> _matchesByCode = const {};
+  Map<String, MatchSeriesSummaryDto> get matchesByCode => _matchesByCode;
 
   DraftStateSnapshotDto? _draftSnapshot;
   DraftStateSnapshotDto? get draftSnapshot => _draftSnapshot;
@@ -97,6 +99,7 @@ class TournamentDetailsController extends ChangeNotifier {
 
   bool _isDisposed = false;
   int _fetchSeq = 0;
+  String? _joinedDraftTournamentId;
 
   void _startRealTimeEvents() {
     _sseSubscription = TournamentEventsService.instance
@@ -116,6 +119,11 @@ class TournamentDetailsController extends ChangeNotifier {
   void dispose() {
     _isDisposed = true;
     _sseSubscription?.cancel();
+    final joinedId = _joinedDraftTournamentId;
+    _joinedDraftTournamentId = null;
+    if (joinedId != null && joinedId.isNotEmpty) {
+      unawaited(SignalRService.instance.leaveTournamentDraft(joinedId));
+    }
     super.dispose();
   }
 
@@ -134,13 +142,14 @@ class TournamentDetailsController extends ChangeNotifier {
     tabs.add(TournamentDetailTab.playoffs);
 
     // Aba de Sala de Draft / Gestão de Equipe:
-    // Se o draft já foi concluído (isCompleted), ela só fica visível se canManage for true (exclusivo para Admin).
-    // Para jogadores comuns pós-draft, a gestão fica oculta e eles veem apenas as Equipes em modo somente-leitura.
+    // Visível para Admin/SuperAdmin ou para qualquer usuário autenticado enquanto o Draft estiver ao vivo (espectador).
+    // Se o draft já foi concluído (isCompleted), fica visível apenas para Admin (canManage).
     final isDraftCompleted = _draftSnapshot?.isCompleted ?? false;
     final canShowDraftTab = t != null &&
         t.hasDraftSession &&
         t.status != TournamentStatus.completed &&
         t.status != TournamentStatus.canceled &&
+        canAccessDraftRoom(canManage: canManage) &&
         (!isDraftCompleted || canManage);
 
     if (canShowDraftTab) {
@@ -148,6 +157,40 @@ class TournamentDetailsController extends ChangeNotifier {
     }
 
     return tabs;
+  }
+
+  /// Indica se o campeonato está atualmente na fase de Draft ao vivo.
+  bool get isDraftLive => _tournament?.status == TournamentStatus.drafting;
+
+  /// Motivo de bloqueio da aba "Draft & Gestão de Times" antes de iniciar o Draft.
+  String? draftTabBlockedReasonFor({required bool canManage}) {
+    final t = _tournament;
+    if (t == null) return null;
+    if (t.status == TournamentStatus.registrationOpen ||
+        t.status == TournamentStatus.draft) {
+      return canManage
+          ? "Encerre as inscrições e clique em 'Iniciar Draft' para liberar a gestão de times e o draft."
+          : 'Aguarde a administração encerrar as inscrições e iniciar o Draft para liberar a sala.';
+    }
+    return null;
+  }
+
+  /// Verifica se o usuário atual pode acessar a Sala de Draft:
+  /// - Admin/SuperAdmin: sempre (inclusive após conclusão).
+  /// - Qualquer usuário autenticado: modo espectador ao vivo enquanto State != Completed.
+  bool canAccessDraftRoom({required bool canManage}) {
+    if (canManage) return true;
+    if (TokenStorage.profileNotifier.value == null) return false;
+
+    final isDraftCompleted = _draftSnapshot?.isCompleted ?? false;
+    final t = _tournament;
+    final isPostDraftStatus = t != null &&
+        (t.status == TournamentStatus.groupStage ||
+            t.status == TournamentStatus.playoffs ||
+            t.status == TournamentStatus.completed ||
+            t.status == TournamentStatus.canceled);
+
+    return !isDraftCompleted && !isPostDraftStatus;
   }
 
   List<TournamentDetailTab> get visibleTabs => visibleTabsFor(
@@ -428,10 +471,10 @@ class TournamentDetailsController extends ChangeNotifier {
       if (rawList is List) {
         final parsed = rawList
             .whereType<Map<String, dynamic>>()
-            .map(MatchSeriesDto.fromJson)
+            .map(MatchSeriesSummaryDto.fromJson)
             .toList();
         _matches = parsed;
-        _matchesByCode = Map<String, MatchSeriesDto>.unmodifiable({
+        _matchesByCode = Map<String, MatchSeriesSummaryDto>.unmodifiable({
           for (final m in parsed) m.slotCode: m,
         });
       }
@@ -553,9 +596,9 @@ class TournamentDetailsController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final name = user.dotaPersonaName?.trim().isNotEmpty == true
-          ? user.dotaPersonaName!.trim()
-          : user.displayName.trim();
+      final name = user.displayName.trim().isNotEmpty
+          ? user.displayName.trim()
+          : (user.dotaPersonaName?.trim() ?? '');
 
       final body = {
         if (user.userId.isNotEmpty) 'playerId': user.userId,
@@ -574,6 +617,11 @@ class TournamentDetailsController extends ChangeNotifier {
       );
 
       await fetchTournament();
+      final tId = _tournament?.id;
+      if (!_isDisposed && tId != null && tId.isNotEmpty) {
+        _joinedDraftTournamentId = tId;
+        unawaited(SignalRService.instance.joinTournamentDraft(tId));
+      }
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -609,7 +657,7 @@ class TournamentDetailsController extends ChangeNotifier {
         orElse: () => throw Exception('Inscrição não encontrada no pool deste campeonato.'),
       );
 
-      final url = '${ApiEndpoints.draftPool(sessionId)}/${player.id}';
+      final url = ApiEndpoints.draftPoolPlayer(sessionId, player.id);
       await ApiClient.delete(url, requiresAuth: true);
 
       await fetchTournament();
@@ -633,7 +681,7 @@ class TournamentDetailsController extends ChangeNotifier {
         body: {'reason': reason.trim().isEmpty ? null : reason.trim()},
         requiresAuth: true,
       );
-      _tournament = TournamentDto.fromJson(res);
+      TournamentResultLockDto.fromJson(res);
       await fetchTournament(silent: true);
       return null;
     } on ApiException catch (e) {
@@ -654,7 +702,7 @@ class TournamentDetailsController extends ChangeNotifier {
         ApiEndpoints.tournamentUnlockResults(tournamentId),
         requiresAuth: true,
       );
-      _tournament = TournamentDto.fromJson(res);
+      TournamentResultLockDto.fromJson(res);
       await fetchTournament(silent: true);
       return null;
     } on ApiException catch (e) {
@@ -749,26 +797,6 @@ class TournamentDetailsController extends ChangeNotifier {
       return e.message;
     } catch (e) {
       return 'Erro ao reverter para a fase de grupos: $e';
-    } finally {
-      _isSubmittingAction = false;
-      notifyListeners();
-    }
-  }
-
-  Future<String?> cancelTournament() async {
-    _isSubmittingAction = true;
-    notifyListeners();
-    try {
-      await ApiClient.post(
-        ApiEndpoints.tournamentCancel(tournamentId),
-        requiresAuth: true,
-      );
-      await fetchTournament();
-      return null;
-    } on ApiException catch (e) {
-      return e.message;
-    } catch (e) {
-      return 'Erro ao cancelar o campeonato: $e';
     } finally {
       _isSubmittingAction = false;
       notifyListeners();

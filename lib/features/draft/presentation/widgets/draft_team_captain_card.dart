@@ -218,7 +218,6 @@ class _DraftTeamCaptainCardState extends State<DraftTeamCaptainCard> {
           DotaRankMedal(
             rankTier: captain?.rankTier?.toString() ?? '',
             rankStars: captain?.rankStars ?? 0,
-            leaderboardRank: captain?.leaderboardRank,
             size: 20,
             showBadgeNumber: false,
           ),
@@ -371,7 +370,9 @@ class _DraftTeamCaptainCardState extends State<DraftTeamCaptainCard> {
           children: [
             Icon(
               widget.isSelected
-                  ? Icons.touch_app_rounded
+                  ? (widget.canManage
+                      ? Icons.touch_app_rounded
+                      : Icons.hourglass_top_rounded)
                   : Icons.person_add_alt_1_rounded,
               size: 22,
               color: widget.isSelected
@@ -381,7 +382,9 @@ class _DraftTeamCaptainCardState extends State<DraftTeamCaptainCard> {
             const SizedBox(height: 4),
             Text(
               widget.isSelected
-                  ? 'Clique no [+] do bucket para atribuir'
+                  ? (widget.canManage
+                      ? 'Clique no [+] do bucket para atribuir'
+                      : 'Vez atual — Selecionando capitão...')
                   : 'Aguardando seleção de capitão',
               textAlign: TextAlign.center,
               style: TextStyle(

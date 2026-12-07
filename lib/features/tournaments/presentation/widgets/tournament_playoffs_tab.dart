@@ -4,7 +4,7 @@ import '../../../../core/theme/theme.dart';
 import '../../models/bracket_slot_dto.dart';
 import '../../models/tournament_dto.dart';
 import '../../controllers/tournament_details_controller.dart';
-import '../../models/match_series_dto.dart';
+import '../../models/match_series_summary_dto.dart';
 import 'bracket_tree/bracket_tree_canvas.dart';
 import 'playoff_matches_list_view.dart';
 import 'tournament_rules_button.dart';
@@ -21,9 +21,9 @@ class TournamentPlayoffsTab extends StatefulWidget {
   final TournamentDto tournament;
   final TournamentDetailsController controller;
   final bool canManage;
-  final void Function(MatchSeriesDto match, int gameIndex)? onRecordResult;
-  final void Function(MatchSeriesDto match, int gameIndex)? onEditResult;
-  final void Function(MatchSeriesDto match)? onAdminManage;
+  final void Function(MatchSeriesSummaryDto match, int gameIndex)? onRecordResult;
+  final void Function(MatchSeriesSummaryDto match, int gameIndex)? onEditResult;
+  final void Function(MatchSeriesSummaryDto match)? onAdminManage;
 
   const TournamentPlayoffsTab({
     super.key,
@@ -261,7 +261,7 @@ class _TournamentPlayoffsTabState extends State<TournamentPlayoffsTab> {
     );
   }
 
-  void _onSeriesTap(BracketSlotDto slot, MatchSeriesDto? match) {
+  void _onSeriesTap(BracketSlotDto slot, MatchSeriesSummaryDto? match) {
     final targetStage =
         (slot.stage == 'Lower' || slot.stage == 'PlayIn') ? 'Lower' : slot.stage;
 
@@ -353,7 +353,7 @@ class _TournamentPlayoffsTabState extends State<TournamentPlayoffsTab> {
     required IconData icon,
     required Color accentColor,
     required List<BracketSlotDto> stageSlots,
-    required Map<String, MatchSeriesDto> matchesByCode,
+    required Map<String, MatchSeriesSummaryDto> matchesByCode,
   }) {
     if (stageSlots.isEmpty) return const SizedBox.shrink();
 
@@ -392,7 +392,7 @@ class _TournamentPlayoffsTabState extends State<TournamentPlayoffsTab> {
 
   Widget _buildGrandFinalSection(
     List<BracketSlotDto> gfSlots,
-    Map<String, MatchSeriesDto> matchesByCode,
+    Map<String, MatchSeriesSummaryDto> matchesByCode,
   ) {
     if (gfSlots.isEmpty) return const SizedBox.shrink();
 

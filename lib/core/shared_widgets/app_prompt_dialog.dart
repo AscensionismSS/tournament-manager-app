@@ -20,6 +20,7 @@ class AppPromptDialog extends StatefulWidget {
   final int maxLines;
   final int? maxLength;
   final String? initialValue;
+  final String? Function(String value)? validator;
 
   const AppPromptDialog({
     super.key,
@@ -35,6 +36,7 @@ class AppPromptDialog extends StatefulWidget {
     this.maxLines = 3,
     this.maxLength = 300,
     this.initialValue,
+    this.validator,
   });
 
   /// Exibe o modal e retorna o texto preenchido (ou null se cancelado/fechado).
@@ -52,6 +54,7 @@ class AppPromptDialog extends StatefulWidget {
     int maxLines = 3,
     int? maxLength = 300,
     String? initialValue,
+    String? Function(String value)? validator,
   }) async {
     return showDialog<String?>(
       context: context,
@@ -70,6 +73,7 @@ class AppPromptDialog extends StatefulWidget {
         maxLines: maxLines,
         maxLength: maxLength,
         initialValue: initialValue,
+        validator: validator,
       ),
     );
   }
@@ -107,6 +111,19 @@ class _AppPromptDialogState extends State<AppPromptDialog> {
         context,
         title: 'CAMPO OBRIGATÓRIO',
         message: 'Por favor, preencha o campo antes de confirmar.',
+      );
+      _focusNode.requestFocus();
+      return;
+    }
+    final validationError = widget.validator?.call(text);
+    if (validationError != null) {
+      setState(() {
+        _errorMessage = validationError;
+      });
+      AppFeedback.showError(
+        context,
+        title: 'TEXTO INVÁLIDO',
+        message: validationError,
       );
       _focusNode.requestFocus();
       return;

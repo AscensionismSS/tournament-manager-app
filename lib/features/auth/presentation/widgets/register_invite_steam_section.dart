@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../core/theme/theme.dart';
 import '../../controllers/register_invite_controller.dart';
+import 'steam_help_trigger_button.dart';
 
 /// Seção opcional para busca anônima de perfil Steam e exibição em tempo real do DotaRankMedal
 class RegisterInviteSteamSection extends StatelessWidget {
@@ -56,16 +57,22 @@ class RegisterInviteSteamSection extends StatelessWidget {
                 Icon(Icons.sports_esports_rounded,
                     size: 15, color: AppColors.primaryNeon),
                 SizedBox(width: 8),
-                Text(
-                  'CONTA STEAM (OBRIGATÓRIO)',
-                  style: TextStyle(
-                    fontFamily: 'Oswald',
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                    color: Colors.white,
+                Expanded(
+                  child: Text(
+                    'CONTA STEAM (OBRIGATÓRIO)',
+                    style: TextStyle(
+                      fontFamily: 'Oswald',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
+                      color: Colors.white,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                SizedBox(width: 8),
+                SteamHelpTriggerButton(),
               ],
             ),
             const SizedBox(height: 8),

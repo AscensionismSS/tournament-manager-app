@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tournament_creator_front/core/network/tournament_webhook_event_dto.dart';
 import 'package:tournament_creator_front/core/shared_widgets/shared_widgets.dart';
 import 'package:tournament_creator_front/features/tournaments/controllers/tournament_details_controller.dart';
-import 'package:tournament_creator_front/features/tournaments/models/match_series_dto.dart';
+import 'package:tournament_creator_front/features/tournaments/models/match_series_summary_dto.dart';
 import 'package:tournament_creator_front/features/tournaments/models/tournament_dto.dart';
 import 'package:tournament_creator_front/features/tournaments/models/tournament_status.dart';
 import 'package:tournament_creator_front/features/tournaments/presentation/widgets/match_card/series_game_pending_row.dart';
@@ -323,7 +323,7 @@ void main() {
     });
 
     testWidgets('TournamentSeriesCard prevents record and shows warning feedback when locked', (tester) async {
-      const match = MatchSeriesDto(
+      const match = MatchSeriesSummaryDto(
         id: 'm-1',
         tournamentId: 't-1',
         slotCode: 'M1',

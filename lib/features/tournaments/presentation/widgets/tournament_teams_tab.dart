@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../draft/models/draft_player_dto.dart';
@@ -325,18 +326,23 @@ class _TournamentTeamCardItemState extends State<_TournamentTeamCardItem> {
       );
     }
 
-    return Container(
-      height: 38,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: AppColors.dotaGold.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: AppColors.dotaGold.withValues(alpha: 0.45),
-          width: 0.8,
+    return InkWell(
+      onTap: captain.name.trim().isNotEmpty
+          ? () => context.push('/players/${Uri.encodeComponent(captain.name.trim())}')
+          : null,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: AppColors.dotaGold.withValues(alpha: 0.05),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: AppColors.dotaGold.withValues(alpha: 0.45),
+            width: 0.8,
+          ),
         ),
-      ),
-      child: Row(
+        child: Row(
         children: [
           // Símbolo Oficial de Capitão (#1)
           Tooltip(
@@ -406,22 +412,28 @@ class _TournamentTeamCardItemState extends State<_TournamentTeamCardItem> {
           ),
         ],
       ),
+    ),
     );
   }
 
   Widget _buildStarterFilledSlot(DraftPlayerDto player, int slotIndex) {
-    return Container(
-      height: 38,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: AppColors.canvasSurface.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: AppColors.border.withValues(alpha: 0.6),
-          width: 0.8,
+    return InkWell(
+      onTap: player.name.trim().isNotEmpty
+          ? () => context.push('/players/${Uri.encodeComponent(player.name.trim())}')
+          : null,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: AppColors.canvasSurface.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: AppColors.border.withValues(alpha: 0.6),
+            width: 0.8,
+          ),
         ),
-      ),
-      child: Row(
+        child: Row(
         children: [
           // Indicador de Vaga
           Container(
@@ -490,6 +502,7 @@ class _TournamentTeamCardItemState extends State<_TournamentTeamCardItem> {
           ),
         ],
       ),
+    ),
     );
   }
 
@@ -559,18 +572,23 @@ class _TournamentTeamCardItemState extends State<_TournamentTeamCardItem> {
 
   Widget _buildReserveFilledSlot(DraftPlayerDto player,
       {required int slotIndex}) {
-    return Container(
-      height: 38,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: AppColors.canvasSurface.withValues(alpha: 0.50),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: AppColors.border.withValues(alpha: 0.55),
-          width: 0.8,
+    return InkWell(
+      onTap: player.name.trim().isNotEmpty
+          ? () => context.push('/players/${Uri.encodeComponent(player.name.trim())}')
+          : null,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: AppColors.canvasSurface.withValues(alpha: 0.50),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: AppColors.border.withValues(alpha: 0.55),
+            width: 0.8,
+          ),
         ),
-      ),
-      child: Row(
+        child: Row(
         children: [
           // Indicador de Vaga Reserva (#6 ou #7 em azul para identificação pura)
           Container(
@@ -639,6 +657,7 @@ class _TournamentTeamCardItemState extends State<_TournamentTeamCardItem> {
           ),
         ],
       ),
+    ),
     );
   }
 

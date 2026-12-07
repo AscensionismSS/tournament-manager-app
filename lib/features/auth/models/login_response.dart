@@ -7,7 +7,6 @@ class LoginResponse {
   final String displayName;
   final String role; // "Player", "TournamentAdmin", "SuperAdmin"
   final String token;
-  final String? refreshToken;
   final DateTime? expiresAtUtc;
   final bool isSteamLinked;
   final bool isSteamLocked;
@@ -20,6 +19,10 @@ class LoginResponse {
   final String? preferredRole;
   final String? preferredLandingPage; // "Player" | "Admin"
   final bool isRootOwner;
+  final String? twitchLogin;
+  final String? twitchChannelUrl;
+  final bool isTwitchLinked;
+  final bool showInTsurusLive;
 
   const LoginResponse({
     required this.userId,
@@ -27,7 +30,6 @@ class LoginResponse {
     required this.displayName,
     required this.role,
     required this.token,
-    this.refreshToken,
     this.expiresAtUtc,
     this.isSteamLinked = false,
     this.isSteamLocked = false,
@@ -40,6 +42,10 @@ class LoginResponse {
     this.preferredRole,
     this.preferredLandingPage = 'Player',
     this.isRootOwner = false,
+    this.twitchLogin,
+    this.twitchChannelUrl,
+    this.isTwitchLinked = false,
+    this.showInTsurusLive = true,
   });
 
   /// Permissão de Gestão: SuperAdmin ou TournamentAdmin
@@ -47,12 +53,19 @@ class LoginResponse {
       role == 'SuperAdmin' || role == 'TournamentAdmin';
 
   bool get isSuperAdmin => role == 'SuperAdmin';
-  bool get isPlayer => role == 'Player';
+  bool get isPlayer => role == 'User' || role == 'Player';
   bool get isAdminRole => role == 'SuperAdmin' || role == 'TournamentAdmin';
 
   /// Preferência de Abertura Inicial (Player ou Admin)
   bool get prefersAdminLanding =>
       (preferredLandingPage ?? '').toLowerCase() == 'admin';
+
+  /// Nome amigável para saudações na interface (prioriza displayName da plataforma, fallback para nick da Steam).
+  String get greetingName {
+    final nick = displayName.trim();
+    if (nick.isNotEmpty) return nick;
+    return dotaPersonaName?.trim() ?? '';
+  }
 
   LoginResponse copyWith({
     String? userId,
@@ -60,7 +73,6 @@ class LoginResponse {
     String? displayName,
     String? role,
     String? token,
-    String? refreshToken,
     DateTime? expiresAtUtc,
     bool? isSteamLinked,
     bool? isSteamLocked,
@@ -73,6 +85,10 @@ class LoginResponse {
     String? preferredRole,
     String? preferredLandingPage,
     bool? isRootOwner,
+    String? twitchLogin,
+    String? twitchChannelUrl,
+    bool? isTwitchLinked,
+    bool? showInTsurusLive,
   }) {
     return LoginResponse(
       userId: userId ?? this.userId,
@@ -80,7 +96,6 @@ class LoginResponse {
       displayName: displayName ?? this.displayName,
       role: role ?? this.role,
       token: token ?? this.token,
-      refreshToken: refreshToken ?? this.refreshToken,
       expiresAtUtc: expiresAtUtc ?? this.expiresAtUtc,
       isSteamLinked: isSteamLinked ?? this.isSteamLinked,
       isSteamLocked: isSteamLocked ?? this.isSteamLocked,
@@ -93,6 +108,10 @@ class LoginResponse {
       preferredRole: preferredRole ?? this.preferredRole,
       preferredLandingPage: preferredLandingPage ?? this.preferredLandingPage,
       isRootOwner: isRootOwner ?? this.isRootOwner,
+      twitchLogin: twitchLogin ?? this.twitchLogin,
+      twitchChannelUrl: twitchChannelUrl ?? this.twitchChannelUrl,
+      isTwitchLinked: isTwitchLinked ?? this.isTwitchLinked,
+      showInTsurusLive: showInTsurusLive ?? this.showInTsurusLive,
     );
   }
 
@@ -102,6 +121,14 @@ class LoginResponse {
         ? (json['data'] as Map<String, dynamic>)
         : json;
 
+    // Suporte a AuthSessionDto aninhado ({ token, expiresAtUtc, user: { ... } })
+    // com fallback para CurrentUserProfileDto plano (GET /auth/me e TokenStorage).
+    final userMap = target['user'] is Map<String, dynamic>
+        ? target['user'] as Map<String, dynamic>
+        : (target['User'] is Map<String, dynamic>
+            ? target['User'] as Map<String, dynamic>
+            : target);
+
     final token = (target['token'] ??
             target['accessToken'] ??
             target['jwt'] ??
@@ -109,19 +136,18 @@ class LoginResponse {
             '')
         .toString();
 
-    final refreshToken = target['refreshToken']?.toString();
-
     final expires = AppDateFormatter.tryParse(target['expiresAtUtc']);
 
-    final rawRoles = target['roles'];
+    final rawRoles = userMap['roles'];
     List<String> parsedRoles = [];
     if (rawRoles is List) {
       parsedRoles = rawRoles.map((e) => e.toString()).toList();
     }
 
-    final steamId = target['steamId']?.toString() ?? target['SteamId']?.toString();
-    final rawSteamLinked = target['isSteamLinked'] ?? target['IsSteamLinked'];
-    final rawSteamLocked = target['isSteamLocked'] ?? target['IsSteamLocked'];
+    final steamId =
+        userMap['steamId']?.toString() ?? userMap['SteamId']?.toString();
+    final rawSteamLinked = userMap['isSteamLinked'] ?? userMap['IsSteamLinked'];
+    final rawSteamLocked = userMap['isSteamLocked'] ?? userMap['IsSteamLocked'];
 
     final bool isLinked = rawSteamLinked == true ||
         rawSteamLinked?.toString().toLowerCase() == 'true' ||
@@ -129,54 +155,93 @@ class LoginResponse {
 
     final bool isLocked = rawSteamLocked == true ||
         rawSteamLocked?.toString().toLowerCase() == 'true' ||
-        target['isLocked'] == true;
+        userMap['isLocked'] == true;
 
-    final preferredLandingPage = target['preferredLandingPage']?.toString() ??
-        target['PreferredLandingPage']?.toString() ??
-        'Player';
+    final generalPrefs =
+        userMap['generalPreferences'] ?? userMap['GeneralPreferences'];
+    final nestedLandingPage = generalPrefs is Map
+        ? (generalPrefs['preferredLandingPage'] ??
+            generalPrefs['PreferredLandingPage'])
+        : null;
 
-    final rawRootOwner = target['isRootOwner'] ?? target['IsRootOwner'];
+    final preferredLandingPage =
+        userMap['preferredLandingPage']?.toString() ??
+            userMap['PreferredLandingPage']?.toString() ??
+            nestedLandingPage?.toString() ??
+            'Player';
+
+    final rawRootOwner = userMap['isRootOwner'] ?? userMap['IsRootOwner'];
     final bool isRootOwner = rawRootOwner == true ||
         rawRootOwner?.toString().toLowerCase() == 'true';
 
+    final rawTwitchLogin =
+        (userMap['twitchLogin'] ?? userMap['TwitchLogin'])?.toString().trim();
+    final String? twitchLogin =
+        (rawTwitchLogin != null && rawTwitchLogin.isNotEmpty)
+            ? rawTwitchLogin
+            : null;
+    final rawTwitchUrl =
+        (userMap['twitchChannelUrl'] ?? userMap['TwitchChannelUrl'])
+            ?.toString()
+            .trim();
+    final String? twitchChannelUrl =
+        (rawTwitchUrl != null && rawTwitchUrl.isNotEmpty)
+            ? rawTwitchUrl
+            : (twitchLogin != null ? 'https://www.twitch.tv/$twitchLogin' : null);
+    final rawTwitchLinked =
+        userMap['isTwitchLinked'] ?? userMap['IsTwitchLinked'];
+    final bool isTwitchLinked = rawTwitchLinked != null
+        ? (rawTwitchLinked == true ||
+            rawTwitchLinked.toString().toLowerCase() == 'true')
+        : twitchLogin != null;
+    final rawShowInLive =
+        userMap['showInTsurusLive'] ?? userMap['ShowInTsurusLive'];
+    final bool showInTsurusLive = rawShowInLive == null
+        ? true
+        : (rawShowInLive == true ||
+            rawShowInLive.toString().toLowerCase() == 'true');
+
     return LoginResponse(
-      userId: target['userId']?.toString() ?? target['id']?.toString() ?? '',
-      email: target['email']?.toString() ?? '',
-      displayName: target['displayName']?.toString() ??
-          target['userName']?.toString() ??
-          target['email']?.toString() ??
+      userId: userMap['userId']?.toString() ?? userMap['id']?.toString() ?? '',
+      email: userMap['email']?.toString() ?? '',
+      displayName: userMap['displayName']?.toString() ??
+          userMap['userName']?.toString() ??
+          userMap['email']?.toString() ??
           'Usuário',
-      role: target['role']?.toString() ?? 'Player',
+      role: userMap['role']?.toString() ?? 'User',
       token: token,
-      refreshToken: refreshToken,
       expiresAtUtc: expires,
       isSteamLinked: isLinked,
       isSteamLocked: isLocked,
       steamId: steamId,
-      dotaRankTier: target['dotaRankTier']?.toString() ??
-          target['rankTier']?.toString() ??
-          target['RankTier']?.toString() ??
-          target['DotaRankTier']?.toString(),
-      dotaLeaderboardRank: target['dotaLeaderboardRank'] is int
-          ? target['dotaLeaderboardRank'] as int
-          : (target['leaderboardRank'] is int
-              ? target['leaderboardRank'] as int
-              : int.tryParse(target['dotaLeaderboardRank']?.toString() ??
-                  target['leaderboardRank']?.toString() ??
-                  target['LeaderboardRank']?.toString() ??
+      dotaRankTier: userMap['dotaRankTier']?.toString() ??
+          userMap['rankTier']?.toString() ??
+          userMap['RankTier']?.toString() ??
+          userMap['DotaRankTier']?.toString(),
+      dotaLeaderboardRank: userMap['dotaLeaderboardRank'] is int
+          ? userMap['dotaLeaderboardRank'] as int
+          : (userMap['leaderboardRank'] is int
+              ? userMap['leaderboardRank'] as int
+              : int.tryParse(userMap['dotaLeaderboardRank']?.toString() ??
+                  userMap['leaderboardRank']?.toString() ??
+                  userMap['LeaderboardRank']?.toString() ??
                   '')),
-      dotaPersonaName: target['dotaPersonaName']?.toString() ??
-          target['personaName']?.toString() ??
-          target['PersonaName']?.toString() ??
-          target['DotaPersonaName']?.toString(),
-      dotaAvatarUrl: target['dotaAvatarUrl']?.toString() ??
-          target['avatarUrl']?.toString() ??
-          target['AvatarUrl']?.toString() ??
-          target['DotaAvatarUrl']?.toString(),
+      dotaPersonaName: userMap['dotaPersonaName']?.toString() ??
+          userMap['personaName']?.toString() ??
+          userMap['PersonaName']?.toString() ??
+          userMap['DotaPersonaName']?.toString(),
+      dotaAvatarUrl: userMap['dotaAvatarUrl']?.toString() ??
+          userMap['avatarUrl']?.toString() ??
+          userMap['AvatarUrl']?.toString() ??
+          userMap['DotaAvatarUrl']?.toString(),
       roles: parsedRoles,
-      preferredRole: target['preferredRole']?.toString(),
+      preferredRole: userMap['preferredRole']?.toString(),
       preferredLandingPage: preferredLandingPage,
       isRootOwner: isRootOwner,
+      twitchLogin: twitchLogin,
+      twitchChannelUrl: twitchChannelUrl,
+      isTwitchLinked: isTwitchLinked,
+      showInTsurusLive: showInTsurusLive,
     );
   }
 
@@ -186,7 +251,6 @@ class LoginResponse {
         'displayName': displayName,
         'role': role,
         'token': token,
-        'refreshToken': refreshToken,
         'expiresAtUtc': expiresAtUtc?.toIso8601String(),
         'isSteamLinked': isSteamLinked,
         'isSteamLocked': isSteamLocked,
@@ -199,5 +263,9 @@ class LoginResponse {
         'preferredRole': preferredRole,
         'preferredLandingPage': preferredLandingPage,
         'isRootOwner': isRootOwner,
+        'twitchLogin': twitchLogin,
+        'twitchChannelUrl': twitchChannelUrl,
+        'isTwitchLinked': isTwitchLinked,
+        'showInTsurusLive': showInTsurusLive,
       };
 }

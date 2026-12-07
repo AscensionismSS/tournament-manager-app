@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import '../../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../../core/theme/theme.dart';
 import '../../../../../core/utils/safe_url_launcher.dart';
-import '../../../../members/models/member_dto.dart';
+import '../../models/admin_member_dto.dart';
 import 'admin_member_role_badge.dart';
 
 /// Cabeçalho modular da tabela desktop de membros (permite virtualização via Slivers).
@@ -115,11 +115,11 @@ class AdminMembersTableHeader extends StatelessWidget {
 
 /// Linha modular de membro (reutilizável tanto em SliverList virtualizada quanto em scroll horizontal).
 class AdminMembersTableRow extends StatelessWidget {
-  final MemberDto member;
+  final AdminMemberDto member;
   final bool isProcessing;
   final bool isLast;
   final bool framed;
-  final ValueChanged<MemberDto> onToggleStatus;
+  final ValueChanged<AdminMemberDto> onToggleStatus;
 
   const AdminMembersTableRow({
     super.key,
@@ -166,9 +166,9 @@ class AdminMembersTableRow extends StatelessWidget {
 
 /// Tabela Desktop oficial para Gerenciamento de Membros e Identidade Steam.
 class AdminMembersTable extends StatelessWidget {
-  final List<MemberDto> members;
+  final List<AdminMemberDto> members;
   final String? processingUserId;
-  final ValueChanged<MemberDto> onToggleStatus;
+  final ValueChanged<AdminMemberDto> onToggleStatus;
 
   const AdminMembersTable({
     super.key,
@@ -231,9 +231,9 @@ class AdminMembersTable extends StatelessWidget {
 
   static Widget _buildRowContent(
     BuildContext context,
-    MemberDto member,
+    AdminMemberDto member,
     bool isProcessing,
-    ValueChanged<MemberDto> onToggleStatus,
+    ValueChanged<AdminMemberDto> onToggleStatus,
   ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -267,46 +267,48 @@ class AdminMembersTable extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 3),
-                      // Embaixo: E-mail da conta (com cópia em um clique)
-                      InkWell(
-                        onTap: () {
-                          Clipboard.setData(ClipboardData(text: member.displayEmail));
-                          AppFeedback.showSuccess(
-                            context,
-                            message: 'E-mail copiado: ${member.displayEmail}',
-                          );
-                        },
-                        borderRadius: BorderRadius.circular(4),
-                        child: Tooltip(
-                          message: 'Clique para copiar o e-mail',
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 1),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    member.displayEmail,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textSecondary,
+                      if (member.hasEmail) ...[
+                        const SizedBox(height: 3),
+                        // Embaixo: E-mail da conta (com cópia em um clique)
+                        InkWell(
+                          onTap: () {
+                            Clipboard.setData(ClipboardData(text: member.displayEmail));
+                            AppFeedback.showSuccess(
+                              context,
+                              message: 'E-mail copiado: ${member.displayEmail}',
+                            );
+                          },
+                          borderRadius: BorderRadius.circular(4),
+                          child: Tooltip(
+                            message: 'Clique para copiar o e-mail',
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 1),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      member.displayEmail,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                ),
-                                const SizedBox(width: 5),
-                                Icon(
-                                  Icons.copy_rounded,
-                                  size: 12,
-                                  color: AppColors.textSecondary.withValues(alpha: 0.5),
-                                ),
-                              ],
+                                  const SizedBox(width: 5),
+                                  Icon(
+                                    Icons.copy_rounded,
+                                    size: 12,
+                                    color: AppColors.textSecondary.withValues(alpha: 0.5),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),

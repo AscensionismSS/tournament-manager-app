@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tournament_creator_front/features/tournaments/models/match_game_dto.dart';
+import 'package:tournament_creator_front/features/tournaments/models/match_game_summary_dto.dart';
 import 'package:tournament_creator_front/features/tournaments/models/match_series_dto.dart';
-import 'package:tournament_creator_front/features/tournaments/models/player_game_stats_dto.dart';
+import 'package:tournament_creator_front/features/tournaments/models/match_series_summary_dto.dart';
 import 'package:tournament_creator_front/features/tournaments/presentation/widgets/match_card/series_game_row.dart';
 import 'package:tournament_creator_front/features/tournaments/presentation/widgets/match_details/game_detail_dialog.dart';
 import 'package:tournament_creator_front/features/tournaments/presentation/widgets/tournament_series_card.dart';
@@ -11,7 +12,7 @@ void main() {
   group('TournamentSeriesCard Widget Tests', () {
     testWidgets('renders teams, score pill, G1 placeholder slots and direct game row actions',
         (tester) async {
-      const match = MatchSeriesDto(
+      const match = MatchSeriesSummaryDto(
         id: 'series-1',
         tournamentId: 't-1',
         slotCode: 'G_R1_M1',
@@ -57,7 +58,62 @@ void main() {
 
     testWidgets('tapping game row opens GameDetailDialog with map navigation when played',
         (tester) async {
-      const match = MatchSeriesDto(
+      const match = MatchSeriesSummaryDto(
+        id: 'series-dialog-test',
+        tournamentId: 't-1',
+        slotCode: 'G_R1_M1',
+        format: 'Bo3',
+        status: 'Ongoing',
+        teamAId: 'team-a',
+        teamAName: 'Team Radiance',
+        scoreTeamA: 1,
+        teamBId: 'team-b',
+        teamBName: 'Team Dire',
+        scoreTeamB: 0,
+        games: [
+          MatchGameSummaryDto(
+            id: 'g-1',
+            gameNumber: 1,
+            resultSource: 'ReplayParser',
+            winnerTeamId: 'team-a',
+            durationSeconds: 1800,
+            teamAKills: 20,
+            teamBKills: 15,
+          ),
+          MatchGameSummaryDto(
+            id: 'g-2',
+            gameNumber: 2,
+            resultSource: 'ReplayParser',
+            winnerTeamId: 'team-b',
+            durationSeconds: 2100,
+            teamAKills: 18,
+            teamBKills: 25,
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: TournamentSeriesCard(
+              match: match,
+              isMobile: false,
+            ),
+          ),
+        ),
+      );
+
+      // Tap the second game row (G2)
+      await tester.tap(find.text('G2'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Verify GameDetailDialog opened in on-demand loading state
+      expect(find.byType(GameDetailDialog), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      // Verify map navigation when GameDetailDialog receives full MatchSeriesDto
+      const fullMatch = MatchSeriesDto(
         id: 'series-dialog-test',
         tournamentId: 't-1',
         slotCode: 'G_R1_M1',
@@ -94,27 +150,22 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
-            body: TournamentSeriesCard(
-              match: match,
-              isMobile: false,
+            body: GameDetailDialog(
+              series: fullMatch,
+              initialGameNumber: 2,
             ),
           ),
         ),
       );
+      await tester.pump();
 
-      // Tap the second game row (G2)
-      await tester.tap(find.text('G2'));
-      await tester.pumpAndSettle();
-
-      // Verify GameDetailDialog opened
-      expect(find.byType(GameDetailDialog), findsOneWidget);
       expect(find.text('G2'), findsWidgets);
 
       // Tap previous map button (<) to go to Map 1
       final prevMapFinder = find.byTooltip('Jogo Anterior');
       expect(prevMapFinder, findsOneWidget);
       await tester.tap(prevMapFinder);
-      await tester.pumpAndSettle();
+      await tester.pump();
 
       // Verify navigated to Map 1
       expect(find.text('G1'), findsWidgets);
@@ -122,7 +173,7 @@ void main() {
 
     testWidgets('renders played game with hero stats and win indicators',
         (tester) async {
-      const playedMatch = MatchSeriesDto(
+      const playedMatch = MatchSeriesSummaryDto(
         id: 'series-2',
         tournamentId: 't-1',
         slotCode: 'G_R1_M2',
@@ -136,7 +187,7 @@ void main() {
         scoreTeamB: 0,
         winnerTeamId: 'team-a',
         games: [
-          MatchGameDto(
+          MatchGameSummaryDto(
             id: 'g-1',
             gameNumber: 1,
             resultSource: 'ReplayParser',
@@ -145,11 +196,8 @@ void main() {
             teamAKills: 27,
             teamBKills: 21,
             firstPickTeamId: 'team-a',
-            playerStats: [
-              PlayerGameStatsDto(playerId: 'p1', teamId: 'team-a', heroId: 1, heroName: 'antimage'),
-              PlayerGameStatsDto(playerId: 'p2', teamId: 'team-a', heroId: 2, heroName: 'axe'),
-              PlayerGameStatsDto(playerId: 'p3', teamId: 'team-b', heroId: 3, heroName: 'bane'),
-            ],
+            teamAHeroIds: [1, 2],
+            teamBHeroIds: [3],
           ),
         ],
       );
@@ -181,7 +229,7 @@ void main() {
 
     testWidgets('renders format and status badges cleanly in top strip without gear icon',
         (tester) async {
-      const match = MatchSeriesDto(
+      const match = MatchSeriesSummaryDto(
         id: 'series-admin',
         tournamentId: 't-1',
         slotCode: 'G_R1_M1',
@@ -211,5 +259,109 @@ void main() {
       expect(find.text('MD3'), findsOneWidget);
       expect(find.text('EM ANDAMENTO'), findsOneWidget);
     });
+
+    testWidgets(
+      'renders standardized RESULTADO MANUAL and W.O. rows with W winner indicator',
+      (tester) async {
+        const match = MatchSeriesSummaryDto(
+          id: 'series-std',
+          tournamentId: 't-1',
+          slotCode: 'SF_R1_M1',
+          format: 'Bo3',
+          status: 'InProgress',
+          teamAId: 'team-a',
+          teamAName: 'Time 1',
+          teamBId: 'team-b',
+          teamBName: 'Time 4',
+          scoreTeamA: 1,
+          scoreTeamB: 1,
+          games: [
+            MatchGameSummaryDto(
+              id: 'g1',
+              gameNumber: 1,
+              resultSource: 'Manual',
+              winnerTeamId: 'team-a',
+              durationSeconds: 35 * 60,
+              teamAKills: 20,
+              teamBKills: 12,
+            ),
+            MatchGameSummaryDto(
+              id: 'g2',
+              gameNumber: 2,
+              resultSource: 'Walkover',
+              winnerTeamId: 'team-b',
+              isWalkover: true,
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: TournamentSeriesCard(
+                  match: match,
+                  isMobile: false,
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('RESULTADO MANUAL'), findsNWidgets(2));
+        expect(find.text('W.O.'), findsNWidgets(3)); // 2 lados + centro
+        expect(find.text('W'), findsNWidgets(2)); // 1 por jogo vencedor
+        expect(find.text('SEM DETALHES DE DRAFT'), findsNothing);
+        expect(find.text('VENCEDOR POR W.O.'), findsNothing);
+        expect(find.text('DERROTA POR W.O.'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'renders 3-digit kills and H:MM:SS duration on a single line without wrapping',
+      (tester) async {
+        const match = MatchSeriesSummaryDto(
+          id: 'series-3digits',
+          tournamentId: 't-1',
+          slotCode: 'SF_R1_M1',
+          format: 'Bo3',
+          status: 'InProgress',
+          teamAId: 'team-a',
+          teamAName: 'Time 1',
+          teamBId: 'team-b',
+          teamBName: 'Time 4',
+          scoreTeamA: 0,
+          scoreTeamB: 1,
+          games: [
+            MatchGameSummaryDto(
+              id: 'g1',
+              gameNumber: 1,
+              resultSource: 'Manual',
+              winnerTeamId: 'team-b',
+              durationSeconds: 3600 + 45 * 60 + 30,
+              teamAKills: 125,
+              teamBKills: 999,
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: TournamentSeriesCard(
+                  match: match,
+                  isMobile: false,
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('1:45:30'), findsOneWidget);
+        expect(find.text('125'), findsOneWidget);
+        expect(find.text('999'), findsOneWidget);
+      },
+    );
   });
 }

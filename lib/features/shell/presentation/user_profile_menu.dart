@@ -8,6 +8,7 @@ import '../../../core/theme/theme.dart';
 import '../../auth/models/login_response.dart';
 import '../../auth/presentation/roles_config_dialog.dart';
 import '../../auth/presentation/steam_config_dialog.dart';
+import '../../auth/presentation/twitch_config_dialog.dart';
 import 'general_preferences_dialog.dart';
 import 'system_security_dialog.dart';
 
@@ -65,6 +66,7 @@ class _UserProfileMenuState extends State<UserProfileMenu> {
       builder: (context, profile, _) {
         final name = profile?.displayName ?? 'Usuário';
         final isSteamLinked = profile?.isSteamLinked == true;
+        final isTwitchLinked = profile?.isTwitchLinked == true;
         final canManage = profile?.canManageTournaments == true;
 
         return PopupMenuButton<String>(
@@ -86,6 +88,11 @@ class _UserProfileMenuState extends State<UserProfileMenu> {
               );
             } else if (value == 'roles') {
               RolesConfigDialog.show(
+                context,
+                currentProfile: profile,
+              );
+            } else if (value == 'twitch') {
+              TwitchConfigDialog.show(
                 context,
                 currentProfile: profile,
               );
@@ -246,7 +253,49 @@ class _UserProfileMenuState extends State<UserProfileMenu> {
                 ),
               ),
 
-            // 4. Opção de Preferências Gerais (visível apenas para SuperAdmin e TournamentAdmin)
+            // 4. Opção de Vincular/Configurar Canal da Twitch (Opcional)
+            PopupMenuItem(
+              value: 'twitch',
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.live_tv_rounded,
+                    size: 18,
+                    color: AppColors.dotaGold,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      isTwitchLinked ? 'Canal da Twitch' : 'Vincular Twitch',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  if (isTwitchLinked && profile?.twitchLogin != null)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 104),
+                      child: AppBadge(
+                        label: profile!.twitchLogin!,
+                        customColor: AppColors.dotaGold,
+                        height: 20,
+                        fontSize: 9.5,
+                      ),
+                    )
+                  else
+                    const AppBadge(
+                      label: 'OPCIONAL',
+                      variant: AppBadgeVariant.neutral,
+                      height: 20,
+                      fontSize: 9.5,
+                    ),
+                ],
+              ),
+            ),
+
+            // 5. Opção de Preferências Gerais (visível apenas para SuperAdmin e TournamentAdmin)
             if (canManage)
               const PopupMenuItem(
                 value: 'preferences',

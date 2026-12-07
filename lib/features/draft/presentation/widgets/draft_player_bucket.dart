@@ -17,7 +17,7 @@ class DraftPlayerBucket extends StatefulWidget {
   final String? selectedTeamId;
   final bool canManage;
   final Future<void> Function(DraftPlayerDto player, String? targetTeamId) onAddPlayer;
-  final Future<void> Function(ChosenPlayerEntry entry) onRemovePlayer;
+  final Future<void> Function(ChosenPlayerEntry entry)? onRemovePlayer;
   final VoidCallback? onAddLatePlayer;
   final bool isExpanded;
   final VoidCallback? onToggleExpand;
@@ -30,7 +30,7 @@ class DraftPlayerBucket extends StatefulWidget {
     this.selectedTeamId,
     required this.canManage,
     required this.onAddPlayer,
-    required this.onRemovePlayer,
+    this.onRemovePlayer,
     this.onAddLatePlayer,
     this.isExpanded = false,
     this.onToggleExpand,
@@ -211,10 +211,11 @@ class _DraftPlayerBucketState extends State<DraftPlayerBucket> {
   }
 
   Future<void> _onRemove(ChosenPlayerEntry entry) async {
-    if (_processingPlayerId != null) return;
+    final handler = widget.onRemovePlayer;
+    if (handler == null || _processingPlayerId != null) return;
     setState(() => _processingPlayerId = entry.player.id);
     try {
-      await widget.onRemovePlayer(entry);
+      await handler(entry);
     } finally {
       if (mounted) setState(() => _processingPlayerId = null);
     }
@@ -335,7 +336,8 @@ class _DraftPlayerBucketState extends State<DraftPlayerBucket> {
                     entries: chosen,
                     processingPlayerId: _processingPlayerId,
                     canManage: widget.canManage,
-                    onRemovePlayer: _onRemove,
+                    onRemovePlayer:
+                        widget.onRemovePlayer != null ? _onRemove : null,
                   ),
           ),
 

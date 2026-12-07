@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../features/auth/models/steam_preview_dto.dart';
 import '../theme/theme.dart';
 import '../utils/safe_url_launcher.dart';
-import 'dota_rank_medal.dart';
+import 'dota/dota_rank_medal.dart';
 
 /// Card unificado e reutilizável de pré-visualização de perfil Steam / Dota 2 (SRP).
 /// Mantém rigorosamente as mesmas dimensões e estrutura visual (Anti-Layout Shift):
@@ -277,7 +277,7 @@ class SteamPreviewCard extends StatelessWidget {
                       const SizedBox(height: 3),
                       Text(
                         hasData
-                            ? 'SteamID: ${p!.effectiveSteamId}'
+                            ? 'SteamID: ${p!.steamId}'
                             : (hasError
                                 ? 'Verifique o link ou SteamID informado'
                                 : 'Informe seu perfil e clique em VERIFICAR'),

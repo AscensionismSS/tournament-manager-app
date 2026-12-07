@@ -7,10 +7,14 @@ class AppCard extends StatelessWidget {
   /// Opacidade do fundo do cartão (1.0 = sólido). Útil sobre imagens de fundo.
   final double backgroundOpacity;
 
+  /// Cor opcional para sobrescrever a borda padrão do cartão (ex: destaque no hover).
+  final Color? borderColor;
+
   const AppCard({
     super.key,
     required this.child,
     this.backgroundOpacity = 1.0,
+    this.borderColor,
     this.padding = const EdgeInsets.symmetric(horizontal: 28.0, vertical: 34.0),
   });
 
@@ -25,7 +29,7 @@ class AppCard extends StatelessWidget {
         color: colorScheme.surface.withValues(alpha: backgroundOpacity),
         borderRadius: radius,
         border: Border.all(
-          color: colorScheme.outline.withValues(alpha: 0.8),
+          color: borderColor ?? colorScheme.outline.withValues(alpha: 0.8),
           width: 1.0,
         ),
         boxShadow: [

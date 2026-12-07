@@ -157,3 +157,74 @@ class SystemSecuritySettings {
       lockTournamentCreation ||
       lockDraftPicks;
 }
+
+/// Estado público (anônimo) das travas de segurança e modo de manutenção.
+/// Espelha fielmente `Tournaments.Contracts.Security.PublicSecurityStatusDto` (6 campos).
+class PublicSecurityStatus {
+  final bool maintenanceMode;
+  final String? message;
+  final bool isResultSubmissionLocked;
+  final bool isTournamentRegistrationLocked;
+  final bool isTournamentCreationLocked;
+  final bool isDraftPicksLocked;
+
+  const PublicSecurityStatus({
+    required this.maintenanceMode,
+    this.message,
+    required this.isResultSubmissionLocked,
+    required this.isTournamentRegistrationLocked,
+    required this.isTournamentCreationLocked,
+    required this.isDraftPicksLocked,
+  });
+
+  factory PublicSecurityStatus.initial() {
+    return const PublicSecurityStatus(
+      maintenanceMode: false,
+      message: null,
+      isResultSubmissionLocked: false,
+      isTournamentRegistrationLocked: false,
+      isTournamentCreationLocked: false,
+      isDraftPicksLocked: false,
+    );
+  }
+
+  factory PublicSecurityStatus.fromJson(Map<String, dynamic> json) {
+    final bool maintenance =
+        (json['maintenanceMode'] ?? json['MaintenanceMode']) as bool? ?? false;
+
+    return PublicSecurityStatus(
+      maintenanceMode: maintenance,
+      message: (json['message'] ?? json['Message']) as String?,
+      isResultSubmissionLocked:
+          (json['isResultSubmissionLocked'] ?? json['IsResultSubmissionLocked'])
+                  as bool? ??
+              maintenance,
+      isTournamentRegistrationLocked: (json['isTournamentRegistrationLocked'] ??
+              json['IsTournamentRegistrationLocked']) as bool? ??
+          maintenance,
+      isTournamentCreationLocked: (json['isTournamentCreationLocked'] ??
+              json['IsTournamentCreationLocked']) as bool? ??
+          maintenance,
+      isDraftPicksLocked:
+          (json['isDraftPicksLocked'] ?? json['IsDraftPicksLocked']) as bool? ??
+              maintenance,
+    );
+  }
+
+  /// Converte o status público para o modelo reativo usado pelos listeners da UI.
+  SystemSecuritySettings toSystemSecuritySettings() {
+    return SystemSecuritySettings(
+      lockResultSubmission: !maintenanceMode && isResultSubmissionLocked,
+      lockTournamentRegistration:
+          !maintenanceMode && isTournamentRegistrationLocked,
+      lockTournamentCreation: !maintenanceMode && isTournamentCreationLocked,
+      lockDraftPicks: !maintenanceMode && isDraftPicksLocked,
+      maintenanceMode: maintenanceMode,
+      message: message,
+      isResultSubmissionLocked: isResultSubmissionLocked,
+      isTournamentRegistrationLocked: isTournamentRegistrationLocked,
+      isTournamentCreationLocked: isTournamentCreationLocked,
+      isDraftPicksLocked: isDraftPicksLocked,
+    );
+  }
+}

@@ -8,19 +8,43 @@ import '../../features/admin/tournaments/presentation/admin_tournaments_screen.d
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_invite_screen.dart';
 import '../../features/draft/presentation/draft_room_screen.dart';
+import '../../features/home/presentation/home_screen.dart';
 import '../../features/members/presentation/members_screen.dart';
+import '../../features/player_stats/models/player_profile_summary_dto.dart';
+import '../../features/player_stats/presentation/player_stats_screen.dart';
 import '../../features/pro_matches/presentation/pro_matches_screen.dart';
 import '../../features/shell/presentation/main_shell.dart';
+import '../../features/tsurus_live/presentation/tsurus_live_screen.dart';
 import '../../features/tournaments/controllers/tournament_details_controller.dart';
 import '../../features/tournaments/presentation/tournament_details_screen.dart';
 import '../../features/tournaments/presentation/tournaments_screen.dart';
 import '../storage/token_storage.dart';
-import '../shared_widgets/shared_widgets.dart';
 import 'app_mode.dart';
 
 /// Gerenciador central de rotas e navegação da aplicação via [GoRouter].
 class AppRouter {
   AppRouter._();
+
+  @visibleForTesting
+  static String resolveTournamentRedirect({
+    required String tournamentId,
+    String? rawTab,
+    String? rawFrom,
+  }) {
+    final safeId = Uri.encodeComponent(tournamentId.trim());
+    final safeTab = TournamentDetailTab.fromSlug(rawTab).slug;
+    final queryString = rawFrom == 'admin' ? '?from=admin' : '';
+    return '/tournaments/$safeId/$safeTab$queryString';
+  }
+
+  @visibleForTesting
+  static String resolvePlayerMeRedirect({String? rawTab}) {
+    if (rawTab == null || rawTab.trim().isEmpty) {
+      return '/profile';
+    }
+    final safeTab = PlayerStatsTab.fromSlug(rawTab).slug;
+    return '/profile?tab=$safeTab';
+  }
 
   /// Chave global de navegação raiz, permitindo que o [AppFeedback]
   /// injete notificações no nível mais alto do Overlay da árvore de widgets.
@@ -124,11 +148,7 @@ class AppRouter {
             name: 'home',
             pageBuilder: (context, state) => _buildSubtleFadePage(
               key: state.pageKey,
-              child: const _AppPlaceholderScreen(
-                title: 'Dashboard Geral',
-                message: 'Visão consolidada de torneios e partidas da arena.',
-                icon: Icons.sports_esports_rounded,
-              ),
+              child: const HomeScreen(),
             ),
           ),
           GoRoute(
@@ -148,14 +168,22 @@ class AppRouter {
             ),
           ),
           GoRoute(
+            path: '/live',
+            name: 'tsurus_live',
+            pageBuilder: (context, state) => _buildSubtleFadePage(
+              key: state.pageKey,
+              child: const TsurusLiveScreen(),
+            ),
+          ),
+          GoRoute(
             path: '/tournaments/:id',
             name: 'tournament_details',
             redirect: (context, state) {
-              final tournamentId = state.pathParameters['id'] ?? '';
-              final tabQuery = state.uri.queryParameters['tab'] ?? 'overview';
-              final fromQuery = state.uri.queryParameters['from'];
-              final queryString = fromQuery != null ? '?from=$fromQuery' : '';
-              return '/tournaments/$tournamentId/$tabQuery$queryString';
+              return resolveTournamentRedirect(
+                tournamentId: state.pathParameters['id'] ?? '',
+                rawTab: state.uri.queryParameters['tab'],
+                rawFrom: state.uri.queryParameters['from'],
+              );
             },
           ),
           // 2.1 Sala de Draft Oficial (Acesso em tela cheia com prioridade sobre o seletor genérico de abas)
@@ -202,6 +230,47 @@ class AppRouter {
               key: state.pageKey,
               child: const MembersScreen(),
             ),
+          ),
+          GoRoute(
+            path: '/profile',
+            name: 'profile',
+            pageBuilder: (context, state) {
+              final tab = PlayerStatsTab.fromSlug(
+                state.uri.queryParameters['tab'],
+              );
+              return _buildSubtleFadePage(
+                key: const ValueKey('player_stats_me'),
+                child: PlayerStatsScreen(
+                  playerNick: 'me',
+                  initialTab: tab,
+                ),
+              );
+            },
+          ),
+          GoRoute(
+            path: '/players/me',
+            redirect: (context, state) {
+              return resolvePlayerMeRedirect(
+                rawTab: state.uri.queryParameters['tab'],
+              );
+            },
+          ),
+          GoRoute(
+            path: '/players/:nick',
+            name: 'player_stats',
+            pageBuilder: (context, state) {
+              final playerNick = state.pathParameters['nick'] ?? '';
+              final tab = PlayerStatsTab.fromSlug(
+                state.uri.queryParameters['tab'],
+              );
+              return _buildSubtleFadePage(
+                key: ValueKey('player_stats_$playerNick'),
+                child: PlayerStatsScreen(
+                  playerNick: playerNick,
+                  initialTab: tab,
+                ),
+              );
+            },
           ),
           GoRoute(
             path: '/teams',
@@ -258,9 +327,13 @@ class AppRouter {
   );
 }
 
-final Animatable<double> _subtleFadeTween = CurveTween(curve: Curves.easeOut);
+final Animatable<double> _fadeInTween =
+    CurveTween(curve: const Interval(0.35, 1.0, curve: Curves.easeOut));
 
-/// Transição suave e sutil (apenas fade leve de 140ms, sem escala, vazamento de listeners ou distorção)
+final Animatable<double> _fadeOutTween = Tween<double>(begin: 1.0, end: 0.0)
+    .chain(CurveTween(curve: const Interval(0.0, 0.35, curve: Curves.easeIn)));
+
+/// Transição fade-through sequencial (a tela anterior sai antes de a nova entrar, sem efeito fantasma)
 CustomTransitionPage<T> _buildSubtleFadePage<T>({
   required LocalKey key,
   required Widget child,
@@ -268,46 +341,16 @@ CustomTransitionPage<T> _buildSubtleFadePage<T>({
   return CustomTransitionPage<T>(
     key: key,
     child: child,
-    transitionDuration: const Duration(milliseconds: 140),
-    reverseTransitionDuration: const Duration(milliseconds: 140),
+    transitionDuration: const Duration(milliseconds: 160),
+    reverseTransitionDuration: const Duration(milliseconds: 160),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       return FadeTransition(
-        opacity: animation.drive(_subtleFadeTween),
-        child: child,
+        opacity: animation.drive(_fadeInTween),
+        child: FadeTransition(
+          opacity: secondaryAnimation.drive(_fadeOutTween),
+          child: child,
+        ),
       );
     },
   );
-}
-
-
-
-/// Tela de placeholder limpa utilizando o componente oficial AppEmptyState
-class _AppPlaceholderScreen extends StatelessWidget {
-  final String title;
-  final String message;
-  final IconData icon;
-
-  const _AppPlaceholderScreen({
-    required this.title,
-    required this.message,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: AppEmptyState(
-            icon: icon,
-            title: title,
-            message: message,
-            asCard: true,
-          ),
-        ),
-      ),
-    );
-  }
 }

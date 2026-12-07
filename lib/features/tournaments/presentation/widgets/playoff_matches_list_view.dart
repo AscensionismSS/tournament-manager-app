@@ -3,7 +3,7 @@ import '../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../draft/models/draft_team_dto.dart';
 import '../../models/bracket_slot_dto.dart';
-import '../../models/match_series_dto.dart';
+import '../../models/match_series_summary_dto.dart';
 import '../../models/tournament_dto.dart';
 import 'match_details/game_detail_dialog.dart';
 import 'tournament_series_card.dart';
@@ -11,7 +11,7 @@ import 'tournament_series_card.dart';
 /// Item estruturado de confronto dos playoffs que associa o slot da chave com a série real ou placeholder.
 class _PlayoffMatchItem {
   final BracketSlotDto slot;
-  final MatchSeriesDto match;
+  final MatchSeriesSummaryDto match;
   final bool isRealMatch;
 
   const _PlayoffMatchItem({
@@ -30,14 +30,14 @@ class _PlayoffMatchItem {
 class PlayoffMatchesListView extends StatefulWidget {
   final TournamentDto tournament;
   final List<BracketSlotDto> slots;
-  final List<MatchSeriesDto> matches;
+  final List<MatchSeriesSummaryDto> matches;
   final bool canManage;
   final List<DraftTeamDto>? draftTeams;
   final String? initialStage;
   final int? initialRound;
-  final void Function(MatchSeriesDto match, int gameIndex)? onRecordResult;
-  final void Function(MatchSeriesDto match, int gameIndex)? onEditResult;
-  final void Function(MatchSeriesDto match)? onAdminManage;
+  final void Function(MatchSeriesSummaryDto match, int gameIndex)? onRecordResult;
+  final void Function(MatchSeriesSummaryDto match, int gameIndex)? onEditResult;
+  final void Function(MatchSeriesSummaryDto match)? onAdminManage;
 
   const PlayoffMatchesListView({
     super.key,
@@ -95,7 +95,7 @@ class _PlayoffMatchesListViewState extends State<PlayoffMatchesListView> {
 
   /// Constrói os itens pareados de slot + partida (real ou sintética caso a série ainda não tenha sido gerada)
   List<_PlayoffMatchItem> _buildAllPlayoffItems() {
-    final matchesByCode = <String, MatchSeriesDto>{
+    final matchesByCode = <String, MatchSeriesSummaryDto>{
       for (final m in widget.matches) m.slotCode: m,
     };
 
@@ -109,7 +109,7 @@ class _PlayoffMatchesListViewState extends State<PlayoffMatchesListView> {
           isRealMatch: true,
         ));
       } else {
-        final placeholderMatch = MatchSeriesDto(
+        final placeholderMatch = MatchSeriesSummaryDto(
           id: 'slot_${slot.code}',
           tournamentId: widget.tournament.id,
           slotCode: slot.code,
@@ -292,6 +292,7 @@ class _PlayoffMatchesListViewState extends State<PlayoffMatchesListView> {
               width: 220,
               child: AppSelectBox<String?>(
                 value: _selectedStage,
+                isFiltered: _selectedStage != null,
                 options: stageOptions,
                 onChanged: (val) => setState(() => _selectedStage = val),
               ),
@@ -300,6 +301,7 @@ class _PlayoffMatchesListViewState extends State<PlayoffMatchesListView> {
               width: 190,
               child: AppSelectBox<int?>(
                 value: _selectedRound,
+                isFiltered: _selectedRound != null,
                 options: roundOptions,
                 onChanged: (val) => setState(() => _selectedRound = val),
               ),
@@ -308,6 +310,7 @@ class _PlayoffMatchesListViewState extends State<PlayoffMatchesListView> {
               width: 200,
               child: AppSelectBox<String?>(
                 value: _selectedStatus,
+                isFiltered: _selectedStatus != null,
                 options: statusOptions,
                 onChanged: (val) => setState(() => _selectedStatus = val),
               ),
@@ -562,7 +565,7 @@ class _PlayoffMatchesListViewState extends State<PlayoffMatchesListView> {
                               }
                               GameDetailDialog.show(
                                 context,
-                                series: match,
+                                summarySeries: match,
                                 initialGameNumber: 1,
                                 draftTeams: widget.draftTeams,
                                 tournamentTeams: widget.tournament.teams,

@@ -19,93 +19,101 @@ class WizardFormatPreviewCard extends StatelessWidget {
     final isTwoGroups = !isDirect && state.groupCount == 2;
     final teams = state.teamCount;
 
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 180),
-      child: Container(
-        key: ValueKey('${state.formatType}_${state.groupCount}_$teams'),
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceHighlight.withValues(alpha: 0.28),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: AppColors.border.withValues(alpha: 0.7),
-            width: 1.0,
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceHighlight.withValues(alpha: 0.28),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: AppColors.border.withValues(alpha: 0.7),
+          width: 1.0,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // 1. Cabeçalho do Esquema Visual
+          Row(
+            children: [
+              Icon(
+                isDirect ? Icons.bolt_rounded : Icons.schema_rounded,
+                size: 15,
+                color: AppColors.dotaGold,
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  _resolveHeaderTitle(isDirect: isDirect, isTwoGroups: isTwoGroups),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.7,
+                    color: AppColors.dotaGoldLight,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(
+                    color: AppColors.primaryNeon.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Text(
+                  '$teams EQUIPES',
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primaryNeon,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 1. Cabeçalho do Esquema Visual
-            Row(
-              children: [
-                Icon(
-                  isDirect
-                      ? Icons.bolt_rounded
-                      : Icons.schema_rounded,
-                  size: 15,
-                  color: AppColors.dotaGold,
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    _resolveHeaderTitle(isDirect: isDirect, isTwoGroups: isTwoGroups),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.7,
-                      color: AppColors.dotaGoldLight,
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(5),
-                    border: Border.all(
-                      color: AppColors.primaryNeon.withValues(alpha: 0.45),
-                    ),
-                  ),
-                  child: Text(
-                    '$teams EQUIPES',
-                    style: const TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primaryNeon,
-                    ),
-                  ),
-                ),
-              ],
+          const SizedBox(height: 12),
+
+          // 2. Diagrama Esquemático Visual (altura fixa padronizada para evitar salto de layout)
+          SizedBox(
+            height: 68,
+            child: Center(
+              child: isDirect
+                  ? _buildDirectPlayoffsDiagram(teams)
+                  : (isTwoGroups
+                      ? _buildTwoGroupsDiagram()
+                      : _buildSingleGroupDiagram(teams)),
             ),
-            const SizedBox(height: 12),
+          ),
 
-            // 2. Diagrama Esquemático Visual (Fluxo das Fases)
-            if (isDirect)
-              _buildDirectPlayoffsDiagram(teams)
-            else if (isTwoGroups)
-              _buildTwoGroupsDiagram()
-            else
-              _buildSingleGroupDiagram(teams),
+          const SizedBox(height: 10),
 
-            const SizedBox(height: 10),
-
-            // 3. Explicação resumida das vagas para a escolha atual
-            Text(
-              _resolveExplanation(
-                isDirect: isDirect,
-                isTwoGroups: isTwoGroups,
-                teams: teams,
-              ),
-              style: const TextStyle(
-                fontSize: 11,
-                height: 1.35,
-                color: AppColors.textSecondary,
+          // 3. Explicação resumida das vagas (altura reservada para manter tamanho padrão)
+          SizedBox(
+            height: 32,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _resolveExplanation(
+                  isDirect: isDirect,
+                  isTwoGroups: isTwoGroups,
+                  teams: teams,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11,
+                  height: 1.35,
+                  color: AppColors.textSecondary,
+                ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

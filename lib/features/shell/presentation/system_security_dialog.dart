@@ -5,6 +5,7 @@ import '../../../core/services/system_security_service.dart';
 import '../../../core/shared_widgets/shared_widgets.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/utils/app_date_formatter.dart';
+import '../../../core/utils/tournament_input_rules.dart';
 import 'widgets/security_lock_tile.dart';
 
 /// Diálogo administrativo exclusivo para SuperAdmin gerenciar travas globais de segurança
@@ -91,6 +92,13 @@ class _SystemSecurityDialogState extends State<SystemSecurityDialog> {
   }
 
   Future<void> _saveSettings() async {
+    final msgError =
+        TournamentInputRules.validateSecurityMessage(_messageController.text);
+    if (msgError != null) {
+      AppFeedback.showWarning(context, message: msgError);
+      return;
+    }
+
     setState(() => _isSaving = true);
     try {
       final updated = SystemSecuritySettings(
@@ -246,18 +254,22 @@ class _SystemSecurityDialogState extends State<SystemSecurityDialog> {
             ],
           ),
       actions: [
-        AppButton(
-          text: 'CANCELAR',
-          variant: AppButtonVariant.ghost,
-          size: AppButtonSize.medium,
-          onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
-        ),
-        AppButton(
-          text: 'SALVAR ALTERAÇÕES',
-          variant: AppButtonVariant.primary,
-          size: AppButtonSize.medium,
-          isLoading: _isSaving,
-          onPressed: _isSaving ? null : _saveSettings,
+        Row(
+          children: [
+            Expanded(
+              child: AppCancelButton(
+                onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: AppConfirmButton(
+                label: 'SALVAR ALTERAÇÕES',
+                isLoading: _isSaving,
+                onPressed: _isSaving ? null : _saveSettings,
+              ),
+            ),
+          ],
         ),
       ],
     );

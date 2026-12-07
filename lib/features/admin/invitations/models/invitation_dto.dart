@@ -153,6 +153,26 @@ class InvitationDto {
     );
   }
 
+  InvitationDto copyWith({
+    bool? isRevoked,
+    DateTime? revokedAtUtc,
+  }) {
+    return InvitationDto(
+      id: id,
+      code: code,
+      email: email,
+      targetRole: targetRole,
+      createdByUserId: createdByUserId,
+      createdAtUtc: createdAtUtc,
+      expiresAtUtc: expiresAtUtc,
+      isUsed: isUsed,
+      usedAtUtc: usedAtUtc,
+      isRevoked: isRevoked ?? this.isRevoked,
+      revokedAtUtc: revokedAtUtc ?? this.revokedAtUtc,
+      validHours: validHours,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'code': code,

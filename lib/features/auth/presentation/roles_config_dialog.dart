@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../core/network/api_client.dart';
-import '../../../core/network/api_endpoints.dart';
+import '../../../core/network/api_client.dart' show ApiException;
 import '../../../core/shared_widgets/shared_widgets.dart';
-import '../../../core/storage/token_storage.dart';
 import '../../../core/theme/theme.dart';
+import '../controllers/user_profile_controller.dart';
 import '../models/dota_role_def.dart';
 import '../models/login_response.dart';
 import 'widgets/role_selection_tile.dart';
@@ -100,47 +99,42 @@ class _RolesConfigDialogState extends State<RolesConfigDialog> {
   /// Busca o estado mais recente do perfil diretamente da API (GET /api/v1/auth/me)
   Future<void> _fetchLatestRolesFromBackend() async {
     try {
-      final data = await ApiClient.get(ApiEndpoints.authMe, requiresAuth: true);
-      await TokenStorage.updateSessionProfile(data);
-      if (!mounted) return;
+      final profile = await UserProfileController.syncCurrentProfile();
+      if (!mounted || profile == null) return;
 
-      final rolesList = data['roles'] as List<dynamic>?;
-      final pref = data['preferredRole']?.toString();
+      final loadedIds = <int>{};
+      for (final rName in profile.roles) {
+        final def = DotaRoleDef.availableRoles.firstWhere(
+          (d) => d.name.toLowerCase() == rName.toLowerCase(),
+          orElse: () => DotaRoleDef.availableRoles.firstWhere(
+            (d) => d.id.toString() == rName,
+            orElse: () => DotaRoleDef.availableRoles.first,
+          ),
+        );
+        loadedIds.add(def.id);
+      }
 
-      if (rolesList != null) {
-        final loadedIds = <int>{};
-        for (final rName in rolesList) {
-          final def = DotaRoleDef.availableRoles.firstWhere(
-            (d) => d.name.toLowerCase() == rName.toString().toLowerCase(),
-            orElse: () => DotaRoleDef.availableRoles.firstWhere(
-              (d) => d.id.toString() == rName.toString(),
-              orElse: () => DotaRoleDef.availableRoles.first,
-            ),
-          );
-          loadedIds.add(def.id);
-        }
-
-        int? loadedPrefId;
-        if (pref != null) {
-          final prefNorm = pref.toLowerCase();
-          for (final def in DotaRoleDef.availableRoles) {
-            if (def.name.toLowerCase() == prefNorm ||
-                def.id.toString() == prefNorm ||
-                def.roleName.toLowerCase() == prefNorm ||
-                def.posLabel.toLowerCase() == prefNorm) {
-              loadedPrefId = def.id;
-              break;
-            }
+      int? loadedPrefId;
+      final pref = profile.preferredRole;
+      if (pref != null) {
+        final prefNorm = pref.toLowerCase();
+        for (final def in DotaRoleDef.availableRoles) {
+          if (def.name.toLowerCase() == prefNorm ||
+              def.id.toString() == prefNorm ||
+              def.roleName.toLowerCase() == prefNorm ||
+              def.posLabel.toLowerCase() == prefNorm) {
+            loadedPrefId = def.id;
+            break;
           }
         }
-
-        setState(() {
-          _selectedRoleIds = loadedIds;
-          _preferredRoleId = loadedPrefId;
-          _initialRoleIds = Set<int>.from(loadedIds);
-          _initialPreferredRoleId = loadedPrefId;
-        });
       }
+
+      setState(() {
+        _selectedRoleIds = loadedIds;
+        _preferredRoleId = loadedPrefId;
+        _initialRoleIds = Set<int>.from(loadedIds);
+        _initialPreferredRoleId = loadedPrefId;
+      });
     } catch (_) {
       // Caso a API esteja inacessível, mantém o snapshot dos dados locais em memória
     }
@@ -211,39 +205,10 @@ class _RolesConfigDialogState extends State<RolesConfigDialog> {
 
     try {
       final roleIdsList = _selectedRoleIds.toList()..sort();
-      final body = <String, dynamic>{
-        'roles': roleIdsList,
-        'preferredRole': _preferredRoleId ?? roleIdsList.first,
-      };
-
-      final response = await ApiClient.put(
-        ApiEndpoints.authUpdateRoles,
-        body: body,
-        requiresAuth: true,
+      await UserProfileController.updateRoles(
+        roleIds: roleIdsList,
+        preferredRoleId: _preferredRoleId ?? roleIdsList.first,
       );
-
-      final returnedRoles = response['roles'] as List<dynamic>?;
-      final roleNames = returnedRoles != null
-          ? returnedRoles.map((e) => e.toString()).toList()
-          : DotaRoleDef.availableRoles
-              .where((d) => _selectedRoleIds.contains(d.id))
-              .map((d) => d.name)
-              .toList();
-
-      final returnedPref = response['preferredRole']?.toString();
-      final prefName = returnedPref ??
-          DotaRoleDef.availableRoles
-              .firstWhere(
-                (d) => d.id == _preferredRoleId,
-                orElse: () => DotaRoleDef.availableRoles.first,
-              )
-              .name;
-
-      // Atualiza a sessão em memória
-      await TokenStorage.updateSessionProfile({
-        'roles': roleNames,
-        'preferredRole': prefName,
-      });
 
       // Atualiza o snapshot para que fechar não pergunte de descarte
       _initialRoleIds = Set<int>.from(_selectedRoleIds);

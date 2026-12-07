@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_endpoints.dart';
 import '../../../../core/services/system_security_service.dart';
-import '../../../tournaments/models/tournament_dto.dart';
 import '../../../tournaments/models/tournament_status.dart';
+import '../../../tournaments/models/tournament_summary_dto.dart';
 import '../models/create_tournament_request.dart';
 import '../models/tournament_options_dto.dart';
 
@@ -13,9 +13,9 @@ import '../models/tournament_options_dto.dart';
 class AdminTournamentsController extends ChangeNotifier {
   final TextEditingController searchController = TextEditingController();
 
-  List<TournamentDto> _tournaments = [];
-  List<TournamentDto> _filteredTournaments = [];
-  List<TournamentDto> get tournaments => _tournaments;
+  List<TournamentSummaryDto> _tournaments = [];
+  List<TournamentSummaryDto> _filteredTournaments = [];
+  List<TournamentSummaryDto> get tournaments => _tournaments;
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
@@ -71,7 +71,7 @@ class AdminTournamentsController extends ChangeNotifier {
       searchController.text.trim().isNotEmpty;
 
   /// Retorna os torneios pré-filtrados em O(1)
-  List<TournamentDto> get filteredTournaments => _filteredTournaments;
+  List<TournamentSummaryDto> get filteredTournaments => _filteredTournaments;
 
   void _rebuildFilteredTournaments() {
     final query = searchController.text.trim().toLowerCase();
@@ -110,7 +110,7 @@ class AdminTournamentsController extends ChangeNotifier {
       final List<dynamic> listData = rawData is List ? rawData : <dynamic>[];
 
       _tournaments = listData
-          .map((item) => TournamentDto.fromJson(item as Map<String, dynamic>))
+          .map((item) => TournamentSummaryDto.fromJson(item as Map<String, dynamic>))
           .toList();
       _rebuildFilteredTournaments();
     } on ApiException catch (e) {
@@ -164,7 +164,7 @@ class AdminTournamentsController extends ChangeNotifier {
   Future<TournamentConfigurationOptionsDto?> fetchFormatOptions(int teamCount) async {
     try {
       final url = ApiEndpoints.tournamentOptions(teamCount: teamCount);
-      final responseJson = await ApiClient.get(url, requiresAuth: false);
+      final responseJson = await ApiClient.get(url, requiresAuth: true);
       return TournamentConfigurationOptionsDto.fromJson(responseJson);
     } catch (_) {
       return null;

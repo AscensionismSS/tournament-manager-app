@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../../../../core/shared_widgets/shared_widgets.dart';
-import '../../../../members/models/member_dto.dart';
+import '../../models/admin_member_dto.dart';
 
 /// Badge visual oficial para cargos administrativos e de jogadores (SRP & DRY).
 class AdminMemberRoleBadge extends StatelessWidget {
-  final MemberDto member;
+  final AdminMemberDto member;
 
   const AdminMemberRoleBadge({
     super.key,

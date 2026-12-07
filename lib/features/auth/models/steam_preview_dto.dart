@@ -7,7 +7,6 @@ class SteamPreviewDto {
   final int? rankTier;
   final int? leaderboardRank;
   final String? profileUrl;
-  final String? steamIdString;
   final bool isAlreadyInUse;
   final String? alreadyInUseMessage;
 
@@ -18,7 +17,6 @@ class SteamPreviewDto {
     this.rankTier,
     this.leaderboardRank,
     this.profileUrl,
-    this.steamIdString,
     this.isAlreadyInUse = false,
     this.alreadyInUseMessage,
   });
@@ -28,16 +26,9 @@ class SteamPreviewDto {
     if (profileUrl != null && profileUrl!.trim().isNotEmpty) {
       return profileUrl!.trim();
     }
-    final id = steamIdString?.trim().isNotEmpty == true ? steamIdString!.trim() : steamId.trim();
+    final id = steamId.trim();
     return id.isNotEmpty ? 'https://steamcommunity.com/profiles/$id' : '';
   }
-
-  /// Retorna o SteamID definitivo em texto
-  String get effectiveSteamId =>
-      (steamIdString != null && steamIdString!.trim().isNotEmpty) ? steamIdString!.trim() : steamId;
-
-  /// Compatibilidade legada
-  String get steamIdStr => effectiveSteamId;
 
   /// Nome amigável da medalha Dota 2 (baseado no rank_tier da Valve/OpenDota)
   String get rankName {
@@ -136,13 +127,8 @@ class SteamPreviewDto {
         target['ProfileUrl']?.toString() ??
         (idStr.isNotEmpty ? 'https://steamcommunity.com/profiles/$idStr' : null);
 
-    final steamIdString = target['steamIdString']?.toString() ??
-        target['SteamIdString']?.toString() ??
-        (idStr.isNotEmpty ? idStr : null);
-
     return SteamPreviewDto(
       steamId: idStr,
-      steamIdString: steamIdString,
       profileUrl: profileUrl,
       personaName: personaName,
       avatarUrl: avatarUrl,
@@ -157,7 +143,6 @@ class SteamPreviewDto {
 
   Map<String, dynamic> toJson() => {
         'steamId': steamId,
-        if (steamIdString != null) 'steamIdString': steamIdString,
         if (profileUrl != null) 'profileUrl': profileUrl,
         'personaName': personaName,
         if (avatarUrl != null) 'avatarUrl': avatarUrl,

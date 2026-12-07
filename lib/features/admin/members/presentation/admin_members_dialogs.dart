@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/shared_widgets/shared_widgets.dart';
-import '../../../members/models/member_dto.dart';
+import '../../../../core/utils/auth_input_rules.dart';
+import '../models/admin_member_dto.dart';
 import '../../../members/models/recovery_request_dto.dart';
 import '../controllers/admin_members_controller.dart';
 
@@ -10,7 +11,7 @@ abstract final class AdminMembersDialogs {
   static Future<void> toggleStatus(
     BuildContext context,
     AdminMembersController controller,
-    MemberDto member,
+    AdminMemberDto member,
   ) async {
     if (member.isRootOwner) return;
 
@@ -26,6 +27,7 @@ abstract final class AdminMembersDialogs {
       cancelLabel: 'CANCELAR',
       isDestructive: willDeactivate,
       icon: willDeactivate ? Icons.lock_rounded : Icons.lock_open_rounded,
+      validator: AuthInputRules.validateSafeReason,
     );
 
     if (reason == null && willDeactivate) return;
@@ -106,6 +108,7 @@ abstract final class AdminMembersDialogs {
       cancelLabel: 'CANCELAR',
       isDestructive: true,
       icon: Icons.cancel_outlined,
+      validator: AuthInputRules.validateSafeReason,
     );
 
     if (reason == null) return;

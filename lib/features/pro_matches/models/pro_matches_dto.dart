@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/utils/app_date_formatter.dart';
+import '../../../core/utils/safe_url_launcher.dart';
 
 /// Link de transmissão externa de uma partida profissional.
 class ProStreamLinkDto {
@@ -63,10 +64,7 @@ class ProStreamLinkDto {
     return Icons.open_in_new_rounded;
   }
 
-  bool get hasValidUrl {
-    final uri = Uri.tryParse(url);
-    return uri != null && (uri.scheme == 'https' || uri.scheme == 'http');
-  }
+  bool get hasValidUrl => SafeUrlLauncher.isAllowedUrl(url);
 }
 
 /// Equipe profissional participante de uma partida do cenário competitivo.
@@ -121,12 +119,6 @@ class ProTeamDto {
 /// Partida profissional (Ao Vivo ou Próxima) do cenário competitivo de Dota 2.
 class ProMatchDto {
   final int matchId;
-  final int tournamentId;
-  final String tournamentName;
-  final String leagueName;
-  final String? leagueLogoUrl;
-  final String tier;
-  final String tierLabel;
   final String status;
   final String format;
   final DateTime? scheduledAtUtc;
@@ -138,12 +130,6 @@ class ProMatchDto {
 
   const ProMatchDto({
     required this.matchId,
-    required this.tournamentId,
-    required this.tournamentName,
-    required this.leagueName,
-    this.leagueLogoUrl,
-    required this.tier,
-    required this.tierLabel,
     required this.status,
     required this.format,
     this.scheduledAtUtc,
@@ -155,24 +141,12 @@ class ProMatchDto {
   });
 
   factory ProMatchDto.fromJson(Map<String, dynamic> json) {
-    final rawLogo = _readString(json['leagueLogoUrl']);
     final rawTeamA = json['teamA'];
     final rawTeamB = json['teamB'];
     final rawStreams = json['streams'];
-    final tier = _readString(json['tier'], fallback: 'A').toUpperCase();
-    final tierLabel = _readString(
-      json['tierLabel'],
-      fallback: tier == 'S' ? 'MAJOR' : 'PRO TIER A',
-    );
 
     return ProMatchDto(
       matchId: _readInt(json['matchId']),
-      tournamentId: _readInt(json['tournamentId']),
-      tournamentName: _readString(json['tournamentName']),
-      leagueName: _readString(json['leagueName']),
-      leagueLogoUrl: rawLogo.isNotEmpty ? rawLogo : null,
-      tier: tier,
-      tierLabel: tierLabel,
       status: _readString(json['status'], fallback: 'Upcoming'),
       format: _readString(json['format']),
       scheduledAtUtc: AppDateFormatter.tryParse(json['scheduledAtUtc']),
@@ -197,14 +171,8 @@ class ProMatchDto {
 
   bool get isLive => status.trim().toLowerCase() == 'live';
   bool get isUpcoming => !isLive;
-  bool get isMajor => tier == 'S';
   bool get hasStreams => streams.isNotEmpty;
   bool get hasFormat => format.trim().isNotEmpty;
-
-  String get tierBadgeText => isMajor ? '$tierLabel • S' : tierLabel;
-  Color get tierColor => isMajor ? AppColors.proTierMajor : AppColors.proTierA;
-  IconData get tierIcon =>
-      isMajor ? Icons.workspace_premium_rounded : Icons.emoji_events_outlined;
 
   String get formatLabel => format.trim().toUpperCase();
   String get scoreLabel => '$scoreTeamA : $scoreTeamB';
@@ -324,29 +292,20 @@ class ProTournamentGroupDto {
 class ProMatchesOverviewDto {
   final bool isConfigured;
   final DateTime? fetchedAtUtc;
-  final List<ProMatchDto> liveMatches;
   final List<ProTournamentGroupDto> tournaments;
 
   const ProMatchesOverviewDto({
     required this.isConfigured,
     this.fetchedAtUtc,
-    this.liveMatches = const [],
     this.tournaments = const [],
   });
 
   factory ProMatchesOverviewDto.fromJson(Map<String, dynamic> json) {
-    final rawLive = json['liveMatches'];
     final rawTournaments = json['tournaments'];
 
     return ProMatchesOverviewDto(
       isConfigured: json['isConfigured'] == true,
       fetchedAtUtc: AppDateFormatter.tryParse(json['fetchedAtUtc']),
-      liveMatches: rawLive is List
-          ? rawLive
-              .whereType<Map<String, dynamic>>()
-              .map(ProMatchDto.fromJson)
-              .toList(growable: false)
-          : const [],
       tournaments: rawTournaments is List
           ? rawTournaments
               .whereType<Map<String, dynamic>>()
@@ -361,10 +320,8 @@ class ProMatchesOverviewDto {
   String get formattedFetchedAt =>
       AppDateFormatter.formatDateTime(fetchedAtUtc, placeholder: 'Agora');
 
-  int get totalLiveCount {
-    if (liveMatches.isNotEmpty) return liveMatches.length;
-    return tournaments.fold<int>(0, (sum, t) => sum + t.liveMatches.length);
-  }
+  int get totalLiveCount =>
+      tournaments.fold<int>(0, (sum, t) => sum + t.liveMatches.length);
 
   int get totalUpcomingCount =>
       tournaments.fold<int>(0, (sum, t) => sum + t.upcomingMatches.length);

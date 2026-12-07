@@ -9,6 +9,7 @@ import '../../models/draft_team_dto.dart';
 import 'add_late_player_dialog.dart';
 import 'draft_player_bucket.dart';
 import 'draft_team_captain_card.dart';
+import 'draft_turn_hud_banners.dart';
 
 /// Visão da Fase 1 do Draft: Seleção e Definição de Capitães (SRP & Dumb UI).
 /// Totalmente dinâmica para qualquer quantidade de equipes (4, 5, 6, 7, 8 times).
@@ -35,6 +36,22 @@ class _DraftCaptainsPhaseViewState extends State<DraftCaptainsPhaseView> {
   bool _isBucketVisible = true;
   bool _isBucketExpanded = false;
   bool _isMutating = false;
+  final Map<String, GlobalKey> _teamCardKeys = {};
+
+  GlobalKey _keyForTeam(String teamId) =>
+      _teamCardKeys.putIfAbsent(teamId, GlobalKey.new);
+
+  void _scrollToTeamById(String? teamId) {
+    if (teamId == null) return;
+    final targetContext = _teamCardKeys[teamId]?.currentContext;
+    if (targetContext == null) return;
+    Scrollable.ensureVisible(
+      targetContext,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      alignment: 0.25,
+    );
+  }
 
   double get _bucketWidth => _isBucketExpanded ? 540.0 : 360.0;
 
@@ -216,11 +233,10 @@ class _DraftCaptainsPhaseViewState extends State<DraftCaptainsPhaseView> {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. Coluna Principal de Equipes (rolagem vertical independente apenas aqui)
+          // 1. Coluna Principal de Equipes (barra fixa no topo + rolagem independente nos cards)
           Expanded(
-            child: SingleChildScrollView(
+            child: _buildTeamsArea(
               padding: const EdgeInsets.only(right: 20),
-              child: _buildTeamsSection(),
             ),
           ),
 
@@ -258,9 +274,7 @@ class _DraftCaptainsPhaseViewState extends State<DraftCaptainsPhaseView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            child: _buildTeamsSection(),
-          ),
+          child: _buildTeamsArea(),
         ),
         const SizedBox(height: 12),
         AppButton(
@@ -392,57 +406,42 @@ class _DraftCaptainsPhaseViewState extends State<DraftCaptainsPhaseView> {
     );
   }
 
-  Widget _buildTeamsSection() {
+  Widget _buildTeamsArea({EdgeInsetsGeometry padding = EdgeInsets.zero}) {
     final int totalTeams = widget.snapshot.totalCaptainsRequired;
     final int assignedCount = widget.snapshot.assignedCaptainsCount;
     final bool allDone = widget.snapshot.allCaptainsAssigned;
     final effectiveTeam = _effectiveSelectedTeam;
+    final focusId = _replacingTeamId ?? effectiveTeam?.id;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Barra Superior Compacta com Status e Ação de Avanço
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppBadge(
-                  label: '$assignedCount / $totalTeams CAPITÃES',
-                  variant: allDone ? AppBadgeVariant.success : AppBadgeVariant.neutral,
-                  customColor: allDone ? AppColors.dotaGold : null,
-                ),
-                if (_replacingTeamId != null && effectiveTeam != null) ...[
-                  const SizedBox(width: 8),
-                  Text(
-                    'Substituindo capitão da: ${effectiveTeam.name}',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.dotaGold,
-                    ),
-                  ),
-                ] else if (!allDone && effectiveTeam != null && widget.canManage) ...[
-                  const SizedBox(width: 8),
-                  Text(
-                    'Atribuindo para: ${effectiveTeam.name}',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.dotaGoldLight,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ],
+        Padding(
+          padding: padding,
+          child: DraftCaptainsHudBanner(
+            targetTeam: effectiveTeam,
+            isReplacing: _replacingTeamId != null,
+            allCaptainsAssigned: allDone,
+            canManage: widget.canManage,
+            assignedCaptainsCount: assignedCount,
+            totalCaptainsRequired: totalTeams,
+            onFocusTeam:
+                focusId != null ? () => _scrollToTeamById(focusId) : null,
+          ),
         ),
-
         const SizedBox(height: 12),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: padding,
+            child: _buildTeamsGrid(effectiveTeam),
+          ),
+        ),
+      ],
+    );
+  }
 
-        // Grid Dinâmico de Equipes (Trata 4, 5, 6, 7, 8 times fluidamente)
-        LayoutBuilder(
+  Widget _buildTeamsGrid(DraftTeamDto? effectiveTeam) {
+    return LayoutBuilder(
           builder: (context, constraints) {
             final double width = constraints.maxWidth;
             int crossAxisCount = 3;
@@ -470,6 +469,7 @@ class _DraftCaptainsPhaseViewState extends State<DraftCaptainsPhaseView> {
                     _replacingTeamId != null && team.id != _replacingTeamId;
 
                 return RepaintBoundary(
+                  key: _keyForTeam(team.id),
                   child: DraftTeamCaptainCard(
                     team: team,
                     isSelected: isSelected,
@@ -492,8 +492,6 @@ class _DraftCaptainsPhaseViewState extends State<DraftCaptainsPhaseView> {
               },
             );
           },
-        ),
-      ],
-    );
+        );
   }
 }

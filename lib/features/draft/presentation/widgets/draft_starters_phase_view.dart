@@ -40,6 +40,7 @@ class _DraftStartersPhaseViewState extends State<DraftStartersPhaseView> {
   bool _isMutating = false;
   String? _lastTurnTeamId;
   String? _selectedTeamForReserveId;
+  final Map<String, GlobalKey> _teamCardKeys = {};
 
   // Gerenciamento local seguro de substituição para reservas:
   // Garante a mesma ergonomia visual e bloqueio dos titulares, sem estourar o DomainException do backend.
@@ -79,6 +80,41 @@ class _DraftStartersPhaseViewState extends State<DraftStartersPhaseView> {
         _substitutingReserveTeamId = null;
       }
     }
+
+    final bool isReservesPhase =
+        widget.snapshot.isDraftingSubstitutes || widget.snapshot.isCompleted;
+    final bool pickAdvanced =
+        widget.snapshot.displayCurrentPick != oldWidget.snapshot.displayCurrentPick;
+    if (widget.canManage &&
+        !isReservesPhase &&
+        !_isAnySubstituting &&
+        pickAdvanced) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scrollToCurrentTurnTeam();
+      });
+    }
+  }
+
+  GlobalKey _keyForTeam(String teamId) =>
+      _teamCardKeys.putIfAbsent(teamId, GlobalKey.new);
+
+  void _scrollToTeamById(String? teamId) {
+    if (teamId == null) return;
+    final targetContext = _teamCardKeys[teamId]?.currentContext;
+    if (targetContext == null) return;
+    Scrollable.ensureVisible(
+      targetContext,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      alignment: 0.25,
+    );
+  }
+
+  void _scrollToCurrentTurnTeam() {
+    final isReservesPhase =
+        widget.snapshot.isDraftingSubstitutes || widget.snapshot.isCompleted;
+    if (isReservesPhase) return;
+    _scrollToTeamById(widget.snapshot.currentTurnTeamId ?? _lastTurnTeamId);
   }
 
   double get _bucketWidth => _isBucketExpanded ? 540.0 : 360.0;
@@ -90,6 +126,19 @@ class _DraftStartersPhaseViewState extends State<DraftStartersPhaseView> {
       widget.snapshot.substitutingTeamId ?? _substitutingReserveTeamId;
 
   bool get _isAnySubstituting => _activeSubstitutingPlayerId != null;
+
+  bool get _hasAvailablePoolPlayers {
+    final pickedIds = <String>{};
+    for (final t in widget.snapshot.teams) {
+      for (final p in t.starters) {
+        pickedIds.add(p.id);
+      }
+      for (final p in t.reserves) {
+        pickedIds.add(p.id);
+      }
+    }
+    return widget.snapshot.playerPool.any((p) => !pickedIds.contains(p.id));
+  }
 
   DraftTeamDto? get _effectiveTurnTeam {
     final turnId = widget.snapshot.currentTurnTeamId ?? _lastTurnTeamId;
@@ -234,6 +283,15 @@ class _DraftStartersPhaseViewState extends State<DraftStartersPhaseView> {
     DraftTeamDto team,
     DraftPlayerDto player,
   ) async {
+    if (!_hasAvailablePoolPlayers) {
+      AppFeedback.showWarning(
+        context,
+        message:
+            'Sem jogadores disponíveis no Bucket. Adicione um novo jogador à pool para substituir.',
+      );
+      return;
+    }
+
     final bool isStarter = team.starters.any((p) => p.id == player.id);
 
     if (isStarter) {
@@ -403,11 +461,10 @@ class _DraftStartersPhaseViewState extends State<DraftStartersPhaseView> {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. Coluna Principal de Equipes (com rolagem vertical independente apenas aqui)
+          // 1. Coluna Principal de Equipes (barra fixa no topo + rolagem independente nos cards)
           Expanded(
-            child: SingleChildScrollView(
+            child: _buildTeamsArea(
               padding: const EdgeInsets.only(right: 20),
-              child: _buildTeamsSection(),
             ),
           ),
 
@@ -435,9 +492,7 @@ class _DraftStartersPhaseViewState extends State<DraftStartersPhaseView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            child: _buildTeamsSection(),
-          ),
+          child: _buildTeamsArea(),
         ),
         const SizedBox(height: 12),
         AppButton(
@@ -475,9 +530,7 @@ class _DraftStartersPhaseViewState extends State<DraftStartersPhaseView> {
         onHide: () => setState(() => _isBucketVisible = false),
         isReplacing: isSubstituting,
         onAddPlayer: _handlePlayerAction,
-        onRemovePlayer: (entry) async {
-          // Na Fase de Titulares e Reservas, substituição é o fluxo canônico
-        },
+        onRemovePlayer: null,
         onAddLatePlayer: _handleOpenAddLatePlayer,
       ),
     );
@@ -523,35 +576,69 @@ class _DraftStartersPhaseViewState extends State<DraftStartersPhaseView> {
     );
   }
 
-  Widget _buildTeamsSection() {
+  Widget _buildTeamsArea({EdgeInsetsGeometry padding = EdgeInsets.zero}) {
+    final statusBanner = _buildStatusBanner();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (statusBanner != null) ...[
+          Padding(
+            padding: padding,
+            child: statusBanner,
+          ),
+          const SizedBox(height: 12),
+        ],
+        Expanded(
+          child: SingleChildScrollView(
+            padding: padding,
+            child: _buildTeamsGrid(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget? _buildStatusBanner() {
     final isSubstituting = _isAnySubstituting;
     final isReservesPhase =
         widget.snapshot.isDraftingSubstitutes || widget.snapshot.isCompleted;
     final turnTeam = _effectiveTurnTeam;
     final reserveTeam = _selectedReserveTeam;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // 1. Barra de Status Contextual (Fase de Reservas ou Turno do Snake)
-        if (isReservesPhase && reserveTeam != null) ...[
-          DraftReservesHudBanner(
-            reserveTeam: reserveTeam,
-            isSubstituting: isSubstituting,
-            isDraftCompleted: widget.snapshot.isCompleted,
-          ),
-          const SizedBox(height: 12),
-        ] else if (turnTeam != null) ...[
-          DraftSnakeTurnHudBanner(
-            turnTeam: turnTeam,
-            isPausedForSubstitution: isSubstituting,
-          ),
-          const SizedBox(height: 12),
-        ],
+    if (isReservesPhase && reserveTeam != null) {
+      final focusId =
+          isSubstituting ? _activeSubstitutingTeamId : reserveTeam.id;
+      return DraftReservesHudBanner(
+        reserveTeam: reserveTeam,
+        isSubstituting: isSubstituting,
+        isDraftCompleted: widget.snapshot.isCompleted,
+        canManage: widget.canManage,
+        onFocusTeam:
+            focusId != null ? () => _scrollToTeamById(focusId) : null,
+      );
+    }
 
-        // 2. Grid Responsivo de Equipes com Placeholders
-        LayoutBuilder(
+    if (widget.snapshot.canDecidePostStarters ||
+        turnTeam != null ||
+        isSubstituting) {
+      final focusId =
+          isSubstituting ? _activeSubstitutingTeamId : turnTeam?.id;
+      return DraftSnakeTurnHudBanner(
+        turnTeam: turnTeam,
+        isPausedForSubstitution: isSubstituting,
+        isStartersComplete: widget.snapshot.canDecidePostStarters,
+        canManage: widget.canManage,
+        onFocusTeam:
+            focusId != null ? () => _scrollToTeamById(focusId) : null,
+      );
+    }
+
+    return null;
+  }
+
+  Widget _buildTeamsGrid() {
+    return LayoutBuilder(
           builder: (context, constraints) {
             int columns = 1;
             if (constraints.maxWidth >= 1050) {
@@ -609,9 +696,7 @@ class _DraftStartersPhaseViewState extends State<DraftStartersPhaseView> {
               children: rows,
             );
           },
-        ),
-      ],
-    );
+        );
   }
 
   Widget _buildTeamCard(DraftTeamDto team) {
@@ -627,6 +712,7 @@ class _DraftStartersPhaseViewState extends State<DraftStartersPhaseView> {
     final bool isCurrentTurn = !isReservesPhase && (effectiveTurnId == team.id);
 
     return RepaintBoundary(
+      key: _keyForTeam(team.id),
       child: DraftTeamStartersCard(
         team: team,
         isCurrentTurn: isCurrentTurn,
@@ -639,10 +725,15 @@ class _DraftStartersPhaseViewState extends State<DraftStartersPhaseView> {
             ? () => setState(() => _selectedTeamForReserveId = team.id)
             : null,
         canManage: widget.canManage,
-        onStartSubstitution: (player) =>
-            _handleStartSubstitution(team, player),
-        onCancelSubstitution: _handleCancelSubstitution,
-        onRemoveReserve: (player) => _handleRemoveReserve(team, player),
+        onStartSubstitution: (widget.canManage && _hasAvailablePoolPlayers)
+            ? (player) => _handleStartSubstitution(team, player)
+            : null,
+        hasAvailablePoolPlayers: _hasAvailablePoolPlayers,
+        onCancelSubstitution:
+            widget.canManage ? _handleCancelSubstitution : null,
+        onRemoveReserve: widget.canManage
+            ? (player) => _handleRemoveReserve(team, player)
+            : null,
         onRenameTeam: (widget.canManage && !widget.isLockedByPlayoffs)
             ? (teamId, newName) => widget.controller
                 .renameTeam(teamId: teamId, newName: newName)

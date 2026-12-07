@@ -285,13 +285,16 @@ class AppButton extends StatelessWidget {
 
       case AppButtonVariant.secondary:
         return ElevatedButton.styleFrom(
-          backgroundColor: colorScheme.surface,
-          foregroundColor: colorScheme.onSurface,
-          disabledBackgroundColor: colorScheme.surface.withValues(alpha: 0.45),
-          disabledForegroundColor: colorScheme.onSurface.withValues(alpha: 0.5),
+          backgroundColor: AppColors.surfaceHighlight.withValues(alpha: 0.72),
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: AppColors.surfaceHighlight.withValues(alpha: 0.35),
+          disabledForegroundColor: Colors.white.withValues(alpha: 0.45),
           shape: RoundedRectangleBorder(
             borderRadius: radius,
-            side: const BorderSide(color: AppColors.border, width: 1.0),
+            side: BorderSide(
+              color: AppColors.borderHighlight.withValues(alpha: 0.85),
+              width: 1.0,
+            ),
           ),
           elevation: 0,
           minimumSize: Size(0, size.height),

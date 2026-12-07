@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../../../core/network/api_client.dart';
-import '../../../../core/network/api_endpoints.dart';
+import '../../../../core/network/api_client.dart' show ApiException;
 import '../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../auth/models/steam_preview_dto.dart';
-import '../../../members/models/member_dto.dart';
+import '../../../members/models/public_member_dto.dart';
+import '../../controllers/draft_controller.dart';
 
 /// Modal oficial para buscar e adicionar membros da comunidade na pool do Draft (SRP & Dumb UI).
 /// Exige 100% de correspondência no Nick ou SteamID para seleção direta no card.
@@ -68,7 +68,7 @@ class _AddLatePlayerDialogState extends State<AddLatePlayerDialog> {
   String? _errorMessage;
   String? _customHeaderLabel;
 
-  MemberDto? _selectedMember;
+  PublicMemberDto? _selectedMember;
   SteamPreviewDto? _steamPreview;
 
   @override
@@ -96,7 +96,7 @@ class _AddLatePlayerDialogState extends State<AddLatePlayerDialog> {
     return clean;
   }
 
-  bool _isMemberAlreadyInDraft(MemberDto member) {
+  bool _isMemberAlreadyInDraft(PublicMemberDto member) {
     if (widget.existingIdentifiers.isEmpty) return false;
     final uid = member.userId.toLowerCase();
     final name = member.effectiveNickname.toLowerCase();
@@ -112,7 +112,7 @@ class _AddLatePlayerDialogState extends State<AddLatePlayerDialog> {
   }
 
   SteamPreviewDto _createSteamPreview(
-    MemberDto member, {
+    PublicMemberDto member, {
     required bool isAlreadyInUse,
   }) {
     return SteamPreviewDto(
@@ -122,7 +122,6 @@ class _AddLatePlayerDialogState extends State<AddLatePlayerDialog> {
       rankTier: member.rankTier,
       leaderboardRank: member.leaderboardRank,
       profileUrl: member.computedSteamProfileUrl,
-      steamIdString: member.steamId,
       isAlreadyInUse: isAlreadyInUse,
     );
   }
@@ -162,26 +161,13 @@ class _AddLatePlayerDialogState extends State<AddLatePlayerDialog> {
     });
 
     try {
-      final endpoint = ApiEndpoints.members(search: query);
-      final responseJson = await ApiClient.get(endpoint, requiresAuth: true);
-
-      final rawData = responseJson['data'] ??
-          responseJson['items'] ??
-          responseJson['users'] ??
-          responseJson['members'] ??
-          (responseJson is List ? responseJson : const <dynamic>[]);
-
-      final List<dynamic> listData = rawData is List ? rawData : const <dynamic>[];
-
-      final results = listData
-          .map((item) => MemberDto.fromJson(item as Map<String, dynamic>))
-          .toList();
+      final results = await DraftController.searchMembers(query);
 
       if (!mounted) return;
 
       // Correspondência estrita de 100% de caracteres no nick ou SteamID
       final qLower = query.trim().toLowerCase();
-      MemberDto? exactMatch;
+      PublicMemberDto? exactMatch;
 
       for (final m in results) {
         final dName = m.displayName.trim().toLowerCase();
@@ -422,22 +408,20 @@ class _AddLatePlayerDialogState extends State<AddLatePlayerDialog> {
 
         // 3. Rodapé de Ações
         Row(
-          mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            AppButton(
-              text: 'CANCELAR',
-              size: AppButtonSize.small,
-              variant: AppButtonVariant.ghost,
-              onPressed: () => Navigator.of(context).pop(false),
+            Expanded(
+              child: AppCancelButton(
+                onPressed: () => Navigator.of(context).pop(false),
+              ),
             ),
-            const SizedBox(width: 8),
-            AppButton(
-              text: 'ADICIONAR À POOL',
-              icon: Icons.person_add_rounded,
-              size: AppButtonSize.small,
-              variant: AppButtonVariant.primary,
-              isLoading: _isSubmitting,
-              onPressed: canSubmit ? _handleSubmit : null,
+            const SizedBox(width: 12),
+            Expanded(
+              child: AppConfirmButton(
+                label: 'ADICIONAR À POOL',
+                icon: Icons.person_add_rounded,
+                isLoading: _isSubmitting,
+                onPressed: canSubmit ? _handleSubmit : null,
+              ),
             ),
           ],
         ),

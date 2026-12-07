@@ -3,6 +3,8 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_endpoints.dart';
 import '../../../core/network/signalr_service.dart';
 import '../../../core/services/system_security_service.dart';
+import '../../members/models/public_member_dto.dart';
+import '../../tournaments/models/tournament_dto.dart';
 import '../models/draft_state_snapshot_dto.dart';
 
 /// Controller para orquestração da sessão de Draft, sincronização em tempo real via SignalR
@@ -19,6 +21,9 @@ class DraftController extends ChangeNotifier {
 
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
+
+  bool _isAccessRestricted = false;
+  bool get isAccessRestricted => _isAccessRestricted;
 
   String? _currentTournamentId;
   bool _isDisposed = false;
@@ -37,6 +42,7 @@ class DraftController extends ChangeNotifier {
   void _setupSignalRListeners() {
     SignalRService.instance.addDraftSnapshotListener(_onRealtimeSnapshotReceived);
     SignalRService.instance.addDraftCompletedListener(_onRealtimeDraftCompleted);
+    SignalRService.instance.addDraftSubstitutionListener(_onRealtimeSubstitutionEvent);
   }
 
   @visibleForTesting
@@ -69,6 +75,7 @@ class DraftController extends ChangeNotifier {
     }
     _snapshot = incoming;
     _errorMessage = null;
+    _isAccessRestricted = false;
     return true;
   }
 
@@ -116,6 +123,13 @@ class DraftController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _onRealtimeSubstitutionEvent(dynamic data) {
+    if (_isDisposed || _snapshot == null) return;
+    final sessionId = _snapshot!.draftSessionId;
+    if (sessionId.isEmpty) return;
+    fetchSnapshot(sessionId, silent: true);
+  }
+
   /// Busca os dados mais recentes do snapshot via REST
   Future<bool> fetchSnapshot(String draftSessionId, {bool silent = false}) async {
     if (_isDisposed) return false;
@@ -124,6 +138,7 @@ class DraftController extends ChangeNotifier {
     if (!silent) {
       _isLoading = true;
       _errorMessage = null;
+      _isAccessRestricted = false;
       notifyListeners();
     }
 
@@ -156,7 +171,16 @@ class DraftController extends ChangeNotifier {
 
       return true;
     } on ApiException catch (e) {
-      if (!_isDisposed && seq == _fetchSeq) _errorMessage = e.message;
+      if (!_isDisposed && seq == _fetchSeq) {
+        if (e.statusCode == 403) {
+          _isAccessRestricted = true;
+          _errorMessage = e.message.trim().isNotEmpty
+              ? e.message
+              : 'O Draft deste campeonato já foi concluído e o acesso à sala foi encerrado.';
+        } else {
+          _errorMessage = e.message;
+        }
+      }
       return false;
     } catch (_) {
       if (!_isDisposed && seq == _fetchSeq) {
@@ -255,38 +279,6 @@ class DraftController extends ChangeNotifier {
     final removeError = await removeCaptain(teamId: teamId);
     if (removeError != null || _isDisposed) return removeError;
     return selectCaptain(playerId: newPlayerId, teamId: teamId);
-  }
-
-  /// Avança da Seleção de Capitães para o Sorteio/Ordem dos Turnos (POST .../advance-to-order-selection)
-  Future<String?> advanceToOrderSelection() async {
-    if (_snapshot == null) return 'Nenhuma sessão de draft ativa.';
-
-    _isActionInProgress = true;
-    _errorMessage = null;
-    notifyListeners();
-
-    try {
-      final response = await ApiClient.post(
-        ApiEndpoints.draftAdvanceToOrderSelection(_snapshot!.draftSessionId),
-        body: {'expectedVersion': _snapshot!.draftVersion},
-        requiresAuth: true,
-      );
-      if (_isDisposed) return null;
-
-      _applyAuthoritativeSnapshot(response);
-      notifyListeners();
-      return null;
-    } on ApiException catch (e) {
-      _errorMessage = e.message;
-      return e.message;
-    } catch (_) {
-      const msg = 'Erro ao avançar para definição de ordem.';
-      _errorMessage = msg;
-      return msg;
-    } finally {
-      _isActionInProgress = false;
-      notifyListeners();
-    }
   }
 
   /// Finaliza a ordem de escolha das equipes no Snake Draft (POST .../finalize-order)
@@ -740,11 +732,41 @@ class DraftController extends ChangeNotifier {
     }
   }
 
+  /// Busca os dados de um campeonato específico para inicializar a sala de draft.
+  Future<TournamentDto> fetchTournamentById(String tournamentId) async {
+    final response = await ApiClient.get(
+      ApiEndpoints.tournamentById(tournamentId),
+    );
+    final raw = response['data'] is Map<String, dynamic>
+        ? response['data'] as Map<String, dynamic>
+        : response;
+    return TournamentDto.fromJson(raw);
+  }
+
+  /// Pesquisa membros para adição tardia no draft sem expor `ApiClient` na UI.
+  static Future<List<PublicMemberDto>> searchMembers(String query) async {
+    final endpoint = ApiEndpoints.members(search: query);
+    final responseJson = await ApiClient.get(endpoint, requiresAuth: true);
+
+    final rawData = responseJson['data'] ??
+        responseJson['items'] ??
+        responseJson['users'] ??
+        responseJson['members'] ??
+        const <dynamic>[];
+
+    final List<dynamic> listData = rawData is List ? rawData : const <dynamic>[];
+    return listData
+        .whereType<Map<String, dynamic>>()
+        .map(PublicMemberDto.fromJson)
+        .toList();
+  }
+
   @override
   void dispose() {
     _isDisposed = true;
     SignalRService.instance.removeDraftSnapshotListener(_onRealtimeSnapshotReceived);
     SignalRService.instance.removeDraftCompletedListener(_onRealtimeDraftCompleted);
+    SignalRService.instance.removeDraftSubstitutionListener(_onRealtimeSubstitutionEvent);
     if (_currentTournamentId != null) {
       SignalRService.instance.leaveTournamentDraft(_currentTournamentId!);
     }

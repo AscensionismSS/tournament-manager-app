@@ -2,7 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tournament_creator_front/core/shared_widgets/app_dual_action_overlay.dart';
-import 'package:tournament_creator_front/core/shared_widgets/dota_role_icons.dart';
+import 'package:tournament_creator_front/core/shared_widgets/dota/dota_role_icons.dart';
 import 'package:tournament_creator_front/features/draft/models/draft_player_dto.dart';
 import 'package:tournament_creator_front/features/draft/models/draft_team_dto.dart';
 import 'package:tournament_creator_front/features/draft/presentation/widgets/draft_team_captain_card.dart';
@@ -13,7 +13,6 @@ void main() {
     name: 'Topson',
     avatarUrl: null,
     rankTier: 81,
-    leaderboardRank: 120,
     preferredRole: 'mid',
   );
 
