@@ -150,7 +150,7 @@ class _RegisterInviteFormState extends State<RegisterInviteForm> {
           AppInput(
             controller: controller.displayNameController,
             labelText: 'Seu Nickname na Arena',
-            hintText: 'Apenas letras, números, - e _ (único na plataforma)',
+            hintText: 'Apenas letras, números, ., - e _ (único na plataforma)',
             prefixIcon: Icons.badge_outlined,
             textInputAction: TextInputAction.next,
             onChanged: (_) => controller.clearSubmitError(),

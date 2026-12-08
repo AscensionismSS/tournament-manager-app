@@ -147,32 +147,6 @@ class _TsurusLiveScreenState extends State<TsurusLiveScreen> {
                           ),
                         )
                       else ...[
-                        if (_controller.showNotConfiguredNotice)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                horizontalPadding,
-                                18,
-                                horizontalPadding,
-                                0,
-                              ),
-                              child: AppStatusBanner(
-                                icon: Icons.info_outline_rounded,
-                                accentColor: AppColors.dotaGold,
-                                prefixLabel:
-                                    'DETECÇÃO AUTOMÁTICA INDISPONÍVEL: ',
-                                message:
-                                    'O status ao vivo aguarda configuração da Twitch API no servidor. A aba Streamers continua 100% funcional.',
-                                trailing: AppButton.outline(
-                                  text: 'Ver Streamers',
-                                  size: AppButtonSize.small,
-                                  customColor: AppColors.dotaGold,
-                                  onPressed: () => _controller
-                                      .setTab(TsurusLiveTab.streamers),
-                                ),
-                              ),
-                            ),
-                          ),
                         if (streamers.isEmpty)
                           SliverFillRemaining(
                             hasScrollBody: false,

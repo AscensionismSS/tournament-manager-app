@@ -101,18 +101,6 @@ class _ProMatchesScreenState extends State<ProMatchesScreen> {
                             ),
                           ),
                         )
-                      else if (overview != null && !overview.isConfigured)
-                        const SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Center(
-                            child: AppEmptyState(
-                              icon: Icons.settings_input_antenna_rounded,
-                              title: 'Integração Pro Não Ativada',
-                              message:
-                                  'A integração com os campeonatos profissionais de Dota 2 ainda não foi ativada no servidor.',
-                            ),
-                          ),
-                        )
                       else if (filteredTournaments.isEmpty)
                         SliverFillRemaining(
                           hasScrollBody: false,

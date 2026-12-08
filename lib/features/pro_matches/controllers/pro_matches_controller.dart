@@ -99,7 +99,6 @@ class ProMatchesController extends ChangeNotifier {
 
   bool get isOnCooldown => _cooldownRemaining > 0;
   bool get canRefresh => !_isLoading && !_isRefreshing && !isOnCooldown;
-  bool get isConfigured => _overview?.isConfigured ?? true;
   bool get hasData => _overview != null;
 
   bool get hasActiveFilters =>

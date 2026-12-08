@@ -62,13 +62,6 @@ class TsurusLiveController extends ChangeNotifier {
 
   int get liveCount => _overview?.liveCount ?? 0;
   int get totalStreamers => _overview?.totalStreamers ?? 0;
-  bool get isLiveStatusConfigured => _overview?.isLiveStatusConfigured ?? true;
-
-  bool get showNotConfiguredNotice =>
-      _activeTab == TsurusLiveTab.liveNow &&
-      _overview != null &&
-      !_overview!.isLiveStatusConfigured &&
-      _overview!.liveNow.isEmpty;
 
   /// Lista de streamers filtrada pela sub-aba ativa e pelo termo de busca.
   List<TsurusStreamerDto> get visibleStreamers {

@@ -6,6 +6,8 @@ void main() {
     test('aceita nicks válidos entre 2 e 24 caracteres', () {
       expect(AuthInputRules.validateDisplayName('ab'), isNull);
       expect(AuthInputRules.validateDisplayName('Player_01-BR'), isNull);
+      expect(AuthInputRules.validateDisplayName('eu.souza'), isNull);
+      expect(AuthInputRules.validateDisplayName('Player.01-BR'), isNull);
       expect(AuthInputRules.validateDisplayName('a' * 24), isNull);
     });
 

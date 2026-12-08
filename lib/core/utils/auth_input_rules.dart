@@ -15,7 +15,7 @@ abstract final class AuthInputRules {
   static const int searchMaxLength = 100;
   static const int twitchInputMaxLength = 256;
 
-  static final RegExp displayNameRegex = RegExp(r'^[a-zA-Z0-9_-]+$');
+  static final RegExp displayNameRegex = RegExp(r'^[a-zA-Z0-9._-]+$');
   static final RegExp twitchLoginRegex = RegExp(r'^[a-z0-9][a-z0-9_]{2,24}$');
   static final RegExp _controlCharsRegex = RegExp(r'[\x00-\x1F\x7F]');
 
@@ -40,7 +40,7 @@ abstract final class AuthInputRules {
       return 'O nickname não pode ultrapassar $displayNameMaxLength caracteres.';
     }
     if (!displayNameRegex.hasMatch(trimmed)) {
-      return 'Use apenas letras, números, - e _ (sem espaços).';
+      return 'Use apenas letras, números, ., - e _ (sem espaços).';
     }
     return null;
   }
