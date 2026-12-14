@@ -20,6 +20,7 @@ class TournamentDetailsHeader extends StatelessWidget {
   final VoidCallback onCloseRegistrations;
   final VoidCallback onStartTournament;
   final VoidCallback? onAdvanceToPlayoffs;
+  final VoidCallback? onCompleteTournament;
   final VoidCallback? onRevertToGroupStage;
   final VoidCallback? onDeleteTournament;
   final VoidCallback? onLockResults;
@@ -37,6 +38,7 @@ class TournamentDetailsHeader extends StatelessWidget {
     required this.onCloseRegistrations,
     required this.onStartTournament,
     this.onAdvanceToPlayoffs,
+    this.onCompleteTournament,
     this.onRevertToGroupStage,
     this.onDeleteTournament,
     this.onLockResults,
@@ -48,13 +50,35 @@ class TournamentDetailsHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. Linha Superior: Retorno à esquerda
-        Align(
-          alignment: Alignment.centerLeft,
-          child: AppBackButton(
-            label: 'VOLTAR PARA CAMPEONATOS',
-            onPressed: onBack,
-          ),
+        // 1. Linha Superior: Retorno à esquerda e data de criação separada à direita
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            AppBackButton(
+              label: 'VOLTAR PARA CAMPEONATOS',
+              onPressed: onBack,
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.schedule_rounded,
+                  size: 13,
+                  color: AppColors.textSecondary.withValues(alpha: 0.75),
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  'Criado em ${tournament.formattedDateOnly}',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary.withValues(alpha: 0.85),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
         const SizedBox(height: 10),
 
@@ -128,6 +152,7 @@ class TournamentDetailsHeader extends StatelessWidget {
                           onCloseRegistrations: onCloseRegistrations,
                           onStartTournament: onStartTournament,
                           onAdvanceToPlayoffs: onAdvanceToPlayoffs,
+                          onCompleteTournament: onCompleteTournament,
                           onRevertToGroupStage: onRevertToGroupStage,
                           onDeleteTournament: onDeleteTournament,
                           onLockResults: onLockResults,
@@ -217,8 +242,17 @@ class TournamentDetailsHeader extends StatelessWidget {
                             _buildMetaItem(
                               icon: Icons.calendar_today_rounded,
                               iconColor: AppColors.dotaGold,
-                              label: 'CRIADO EM',
-                              value: tournament.formattedDateOnly,
+                              label: 'DATA DE INÍCIO',
+                              value: tournament.formattedStartDate,
+                            ),
+                            _buildMetaItem(
+                              icon: Icons.event_available_rounded,
+                              iconColor: tournament.formattedEndDate != null
+                                  ? AppColors.dotaGoldLight
+                                  : AppColors.textSecondary,
+                              label: 'TÉRMINO',
+                              value: tournament.formattedEndDate ??
+                                  'Ainda não definido',
                             ),
                             _buildMetaItem(
                               icon: Icons.groups_rounded,
@@ -250,6 +284,7 @@ class TournamentDetailsHeader extends StatelessWidget {
                           onCloseRegistrations: onCloseRegistrations,
                           onStartTournament: onStartTournament,
                           onAdvanceToPlayoffs: onAdvanceToPlayoffs,
+                          onCompleteTournament: onCompleteTournament,
                           onRevertToGroupStage: onRevertToGroupStage,
                           onDeleteTournament: onDeleteTournament,
                           onLockResults: onLockResults,

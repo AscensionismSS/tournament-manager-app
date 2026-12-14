@@ -169,35 +169,6 @@ class TournamentCardContent extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            if (t.hasChampion) ...[
-                              const SizedBox(width: 8),
-                              const Text(
-                                '•',
-                                style: TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 10,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              const Icon(
-                                Icons.workspace_premium_rounded,
-                                size: 13,
-                                color: AppColors.dotaGold,
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  'Campeão: ${t.championName}',
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.dotaGoldLight,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
                           ],
                         ),
                       ],
@@ -256,13 +227,26 @@ class TournamentCardContent extends StatelessWidget {
 
               const Spacer(),
 
-              // 3. CONTEXTO DE OCUPAÇÃO: Barra de vagas à esquerda
-              Padding(
-                padding: const EdgeInsets.only(right: 36),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 340),
-                  child: _buildSlotsProgress(t, isOpen),
-                ),
+              // 3. CONTEXTO DE OCUPAÇÃO À ESQUERDA + CAMPEÃO NO CANTO INFERIOR DIREITO (EMBAIXO DE CONCLUÍDO)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(right: t.hasChampion ? 16 : 36),
+                      child: Align(
+                        alignment: Alignment.bottomLeft,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: t.hasChampion ? 280 : 340,
+                          ),
+                          child: _buildSlotsProgress(t, isOpen),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (t.hasChampion) buildChampionHighlight(t.championName!),
+                ],
               ),
             ],
           ),
@@ -293,6 +277,103 @@ class TournamentCardContent extends StatelessWidget {
         color: isHovered
             ? hoverColor
             : AppColors.textSecondary.withValues(alpha: 0.70),
+      ),
+    );
+  }
+
+  static Widget buildChampionHighlight(
+    String championName, {
+    bool compact = false,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.background.withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.dotaGold.withValues(alpha: 0.22),
+            blurRadius: 14,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 12 : 16,
+          vertical: compact ? 7 : 8,
+        ),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              AppColors.dotaGold.withValues(alpha: 0.28),
+              AppColors.dotaGold.withValues(alpha: 0.10),
+            ],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: AppColors.dotaGold.withValues(alpha: 0.85),
+            width: 1.4,
+          ),
+        ),
+        child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: compact ? 30 : 34,
+            height: compact ? 30 : 34,
+            decoration: BoxDecoration(
+              color: AppColors.dotaGold.withValues(alpha: 0.20),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: AppColors.dotaGoldLight.withValues(alpha: 0.45),
+                width: 1.0,
+              ),
+            ),
+            child: Icon(
+              Icons.emoji_events_rounded,
+              size: compact ? 18 : 21,
+              color: AppColors.dotaGoldLight,
+            ),
+          ),
+          SizedBox(width: compact ? 10 : 12),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'CAMPEÃO DO TORNEIO',
+                  style: TextStyle(
+                    fontSize: compact ? 9.0 : 10.0,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.2,
+                    color: AppColors.dotaGold,
+                    height: 1.0,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: compact ? 210 : 260),
+                  child: Text(
+                    championName.toUpperCase(),
+                    style: TextStyle(
+                      fontSize: compact ? 14.0 : 16.0,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.5,
+                      color: Colors.white,
+                      height: 1.1,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
       ),
     );
   }
@@ -523,6 +604,16 @@ class TournamentCardMobileContent extends StatelessWidget {
               ),
             ],
           ),
+          if (t.hasChampion) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: TournamentCardContent.buildChampionHighlight(
+                t.championName!,
+                compact: true,
+              ),
+            ),
+          ],
         ],
       ),
     );

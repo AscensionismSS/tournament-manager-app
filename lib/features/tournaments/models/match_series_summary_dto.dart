@@ -19,6 +19,7 @@ class MatchSeriesSummaryDto {
   final String? loserTeamId;
   final List<MatchGameSummaryDto> games;
   final int round;
+  final bool hasPendingSubmission;
 
   const MatchSeriesSummaryDto({
     required this.id,
@@ -36,6 +37,7 @@ class MatchSeriesSummaryDto {
     this.loserTeamId,
     this.games = const [],
     this.round = 1,
+    this.hasPendingSubmission = false,
   });
 
   factory MatchSeriesSummaryDto.fromJson(Map<String, dynamic> json) {
@@ -66,6 +68,7 @@ class MatchSeriesSummaryDto {
               .toList() ??
           const [],
       round: parsedRound,
+      hasPendingSubmission: json['hasPendingSubmission'] as bool? ?? false,
     );
   }
 

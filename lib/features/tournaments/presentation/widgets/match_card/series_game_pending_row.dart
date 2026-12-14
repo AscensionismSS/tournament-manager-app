@@ -9,6 +9,8 @@ import '../../../../../core/theme/theme.dart';
 class SeriesGamePendingRow extends StatefulWidget {
   final int gameIndex;
   final bool isAdmin;
+  final bool canUploadReplay;
+  final bool isPendingAdminApproval;
   final bool isSeriesCompleted;
   final bool isLocked;
   final void Function(int gameIndex)? onTap;
@@ -17,6 +19,8 @@ class SeriesGamePendingRow extends StatefulWidget {
     super.key,
     required this.gameIndex,
     this.isAdmin = false,
+    this.canUploadReplay = false,
+    this.isPendingAdminApproval = false,
     this.isSeriesCompleted = false,
     this.isLocked = false,
     this.onTap,
@@ -33,21 +37,42 @@ class _SeriesGamePendingRowState extends State<SeriesGamePendingRow> {
   Widget build(BuildContext context) {
     final isNotNeeded = widget.isSeriesCompleted;
     final isLocked = widget.isLocked;
-    final canInteract = !isNotNeeded && widget.isAdmin && widget.onTap != null;
+    final bool isPendingApproval =
+        !isNotNeeded && !widget.isAdmin && widget.isPendingAdminApproval;
+    final bool isCaptainUpload = !isNotNeeded &&
+        !isPendingApproval &&
+        !widget.isAdmin &&
+        widget.canUploadReplay &&
+        !isLocked &&
+        widget.onTap != null;
+    final canInteract =
+        !isNotNeeded && !isPendingApproval && ((widget.isAdmin && widget.onTap != null) || isCaptainUpload);
     final isHovered = _isHovered && canInteract;
 
     final String displayLabel = isNotNeeded
         ? 'PARTIDA NÃO NECESSÁRIA (SÉRIE DECIDIDA)'
-        : (isLocked
-            ? (isHovered
-                ? 'ENVIO SUSPENSO (CLIQUE P/ MOTIVO)'
-                : 'RESULTADOS BLOQUEADOS')
-            : (isHovered ? 'ENVIAR RESULTADO' : 'PARTIDA AINDA NÃO INICIADA'));
+        : (isPendingApproval
+            ? 'AGUARDANDO APROVAÇÃO DO ADMIN'
+            : (isLocked
+                ? (isHovered
+                    ? 'ENVIO SUSPENSO (CLIQUE P/ MOTIVO)'
+                    : 'RESULTADOS BLOQUEADOS')
+                : (isCaptainUpload
+                    ? 'ENVIAR REPLAY (.DEM)'
+                    : (isHovered
+                        ? 'ENVIAR RESULTADO'
+                        : 'PARTIDA AINDA NÃO INICIADA'))));
     final IconData displayIcon = isNotNeeded
         ? Icons.check_circle_outline_rounded
-        : (isLocked
-            ? Icons.lock_clock_rounded
-            : (isHovered ? Icons.edit_note_rounded : Icons.schedule_rounded));
+        : (isPendingApproval
+            ? Icons.hourglass_top_rounded
+            : (isLocked
+                ? Icons.lock_clock_rounded
+                : (isCaptainUpload
+                    ? Icons.upload_file_rounded
+                    : (isHovered
+                        ? Icons.edit_note_rounded
+                        : Icons.schedule_rounded))));
 
     final child = Container(
       margin: const EdgeInsets.symmetric(vertical: 3.0),
@@ -62,12 +87,16 @@ class _SeriesGamePendingRowState extends State<SeriesGamePendingRow> {
         border: Border.all(
           color: isNotNeeded
               ? AppColors.border.withValues(alpha: 0.40)
-              : (isLocked
-                  ? AppColors.feedbackWarning
-                      .withValues(alpha: isHovered ? 0.65 : 0.35)
-                  : (isHovered
-                      ? AppColors.dotaGold.withValues(alpha: 0.45)
-                      : AppColors.borderHighlight.withValues(alpha: 0.65))),
+              : (isPendingApproval
+                  ? AppColors.dotaGold.withValues(alpha: 0.45)
+                  : (isLocked
+                      ? AppColors.feedbackWarning
+                          .withValues(alpha: isHovered ? 0.65 : 0.35)
+                      : (isHovered
+                          ? AppColors.dotaGold.withValues(alpha: 0.45)
+                          : (isCaptainUpload
+                              ? AppColors.dotaGold.withValues(alpha: 0.35)
+                              : AppColors.borderHighlight.withValues(alpha: 0.65))))),
           width: isNotNeeded ? 1.0 : 1.5,
         ),
       ),
@@ -87,11 +116,16 @@ class _SeriesGamePendingRowState extends State<SeriesGamePendingRow> {
                   letterSpacing: 0.5,
                   color: isNotNeeded
                       ? AppColors.textSecondary.withValues(alpha: 0.40)
-                      : (isLocked
-                          ? AppColors.feedbackWarning
-                          : (isHovered
-                              ? AppColors.dotaGoldLight
-                              : AppColors.textSecondary.withValues(alpha: 0.65))),
+                      : (isPendingApproval
+                          ? AppColors.dotaGoldLight
+                          : (isLocked
+                              ? AppColors.feedbackWarning
+                              : (isHovered
+                                  ? AppColors.dotaGoldLight
+                                  : (isCaptainUpload
+                                      ? AppColors.dotaGold
+                                      : AppColors.textSecondary
+                                          .withValues(alpha: 0.65))))),
                 ),
               ),
             ),
@@ -107,11 +141,16 @@ class _SeriesGamePendingRowState extends State<SeriesGamePendingRow> {
                     size: 14.5,
                     color: isNotNeeded
                         ? AppColors.textSecondary.withValues(alpha: 0.40)
-                        : (isLocked
-                            ? AppColors.feedbackWarning
-                            : (isHovered
-                                ? AppColors.dotaGoldLight
-                                : AppColors.textSecondary.withValues(alpha: 0.55))),
+                        : (isPendingApproval
+                            ? AppColors.dotaGoldLight
+                            : (isLocked
+                                ? AppColors.feedbackWarning
+                                : (isHovered
+                                    ? AppColors.dotaGoldLight
+                                    : (isCaptainUpload
+                                        ? AppColors.dotaGold
+                                        : AppColors.textSecondary
+                                            .withValues(alpha: 0.55))))),
                   ),
                   const SizedBox(width: 7),
                   Flexible(
@@ -125,12 +164,16 @@ class _SeriesGamePendingRowState extends State<SeriesGamePendingRow> {
                         letterSpacing: 0.6,
                         color: isNotNeeded
                             ? AppColors.textSecondary.withValues(alpha: 0.45)
-                            : (isLocked
-                                ? AppColors.feedbackWarning
-                                : (isHovered
-                                    ? AppColors.dotaGoldLight
-                                    : AppColors.textSecondary
-                                        .withValues(alpha: 0.70))),
+                            : (isPendingApproval
+                                ? AppColors.dotaGoldLight
+                                : (isLocked
+                                    ? AppColors.feedbackWarning
+                                    : (isHovered
+                                        ? AppColors.dotaGoldLight
+                                        : (isCaptainUpload
+                                            ? AppColors.dotaGold
+                                            : AppColors.textSecondary
+                                                .withValues(alpha: 0.70))))),
                       ),
                     ),
                   ),

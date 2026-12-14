@@ -8,6 +8,8 @@ class LoginResponse {
   final String role; // "Player", "TournamentAdmin", "SuperAdmin"
   final String token;
   final DateTime? expiresAtUtc;
+  final String? refreshToken;
+  final DateTime? refreshTokenExpiresAtUtc;
   final bool isSteamLinked;
   final bool isSteamLocked;
   final String? steamId;
@@ -31,6 +33,8 @@ class LoginResponse {
     required this.role,
     required this.token,
     this.expiresAtUtc,
+    this.refreshToken,
+    this.refreshTokenExpiresAtUtc,
     this.isSteamLinked = false,
     this.isSteamLocked = false,
     this.steamId,
@@ -74,6 +78,8 @@ class LoginResponse {
     String? role,
     String? token,
     DateTime? expiresAtUtc,
+    String? refreshToken,
+    DateTime? refreshTokenExpiresAtUtc,
     bool? isSteamLinked,
     bool? isSteamLocked,
     String? steamId,
@@ -97,6 +103,9 @@ class LoginResponse {
       role: role ?? this.role,
       token: token ?? this.token,
       expiresAtUtc: expiresAtUtc ?? this.expiresAtUtc,
+      refreshToken: refreshToken ?? this.refreshToken,
+      refreshTokenExpiresAtUtc:
+          refreshTokenExpiresAtUtc ?? this.refreshTokenExpiresAtUtc,
       isSteamLinked: isSteamLinked ?? this.isSteamLinked,
       isSteamLocked: isSteamLocked ?? this.isSteamLocked,
       steamId: steamId ?? this.steamId,
@@ -137,6 +146,15 @@ class LoginResponse {
         .toString();
 
     final expires = AppDateFormatter.tryParse(target['expiresAtUtc']);
+    final rawRefreshToken =
+        (target['refreshToken'] ?? target['RefreshToken'])?.toString().trim();
+    final String? refreshToken =
+        (rawRefreshToken != null && rawRefreshToken.isNotEmpty)
+            ? rawRefreshToken
+            : null;
+    final refreshTokenExpiresAtUtc = AppDateFormatter.tryParse(
+      target['refreshTokenExpiresAtUtc'] ?? target['RefreshTokenExpiresAtUtc'],
+    );
 
     final rawRoles = userMap['roles'];
     List<String> parsedRoles = [];
@@ -211,6 +229,8 @@ class LoginResponse {
       role: userMap['role']?.toString() ?? 'User',
       token: token,
       expiresAtUtc: expires,
+      refreshToken: refreshToken,
+      refreshTokenExpiresAtUtc: refreshTokenExpiresAtUtc,
       isSteamLinked: isLinked,
       isSteamLocked: isLocked,
       steamId: steamId,
@@ -252,6 +272,8 @@ class LoginResponse {
         'role': role,
         'token': token,
         'expiresAtUtc': expiresAtUtc?.toIso8601String(),
+        'refreshToken': refreshToken,
+        'refreshTokenExpiresAtUtc': refreshTokenExpiresAtUtc?.toIso8601String(),
         'isSteamLinked': isSteamLinked,
         'isSteamLocked': isSteamLocked,
         'steamId': steamId,

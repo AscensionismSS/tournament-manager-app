@@ -21,8 +21,11 @@ class TournamentPlayoffsTab extends StatefulWidget {
   final TournamentDto tournament;
   final TournamentDetailsController controller;
   final bool canManage;
+  final String? currentUserId;
   final void Function(MatchSeriesSummaryDto match, int gameIndex)? onRecordResult;
   final void Function(MatchSeriesSummaryDto match, int gameIndex)? onEditResult;
+  final void Function(MatchSeriesSummaryDto match, int gameIndex)?
+      onCaptainUploadReplay;
   final void Function(MatchSeriesSummaryDto match)? onAdminManage;
 
   const TournamentPlayoffsTab({
@@ -30,8 +33,10 @@ class TournamentPlayoffsTab extends StatefulWidget {
     required this.tournament,
     required this.controller,
     required this.canManage,
+    this.currentUserId,
     this.onRecordResult,
     this.onEditResult,
+    this.onCaptainUploadReplay,
     this.onAdminManage,
   });
 
@@ -96,11 +101,13 @@ class _TournamentPlayoffsTabState extends State<TournamentPlayoffsTab> {
             slots: slots,
             matches: widget.controller.matches,
             canManage: widget.canManage,
+            currentUserId: widget.currentUserId,
             draftTeams: widget.controller.draftSnapshot?.teams,
             initialStage: _initialListStageFilter,
             initialRound: _initialListRoundFilter,
             onRecordResult: widget.onRecordResult,
             onEditResult: widget.onEditResult,
+            onCaptainUploadReplay: widget.onCaptainUploadReplay,
             onAdminManage: widget.onAdminManage,
           ),
         ] else ...[

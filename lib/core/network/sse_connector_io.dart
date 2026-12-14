@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import '../storage/token_storage.dart';
+import 'auth_session_manager.dart';
 
 /// Implementação IO (Desktop/Mobile) de conexão Server-Sent Events (SSE).
 void cleanupStaleSseConnections() {
@@ -21,7 +21,9 @@ Stream<String> connectSseStream(String url) {
   return connectSseStreamWithClient(
     url,
     clientFactory: http.Client.new,
-    tokenProvider: TokenStorage.getToken,
+    tokenProvider: AuthSessionManager.instance.ensureValidAccessToken,
+    forceRefreshTokenProvider: () =>
+        AuthSessionManager.instance.ensureValidAccessToken(forceRefresh: true),
   );
 }
 
@@ -30,6 +32,7 @@ Stream<String> connectSseStreamWithClient(
   String url, {
   required http.Client Function() clientFactory,
   required Future<String?> Function() tokenProvider,
+  Future<String?> Function()? forceRefreshTokenProvider,
   Duration Function(int attempt)? backoffStrategy,
 }) {
   late StreamController<String> controller;
@@ -38,6 +41,8 @@ Stream<String> connectSseStreamWithClient(
   Timer? reconnectTimer;
   bool isActive = true;
   int retryAttempt = 0;
+  bool hasRetried401WithRefresh = false;
+  String? overrideTokenOnce;
   final resolveDelay = backoffStrategy ?? computeSseReconnectDelay;
 
   void stopStream() {
@@ -70,7 +75,8 @@ Stream<String> connectSseStreamWithClient(
     client = clientFactory();
 
     try {
-      final token = await tokenProvider();
+      final token = overrideTokenOnce ?? await tokenProvider();
+      overrideTokenOnce = null;
       if (!isActive || controller.isClosed) {
         client?.close();
         client = null;
@@ -91,6 +97,20 @@ Stream<String> connectSseStreamWithClient(
         return;
       }
 
+      if (response.statusCode == 401 &&
+          !hasRetried401WithRefresh &&
+          forceRefreshTokenProvider != null) {
+        hasRetried401WithRefresh = true;
+        final refreshed = await forceRefreshTokenProvider();
+        if (refreshed != null && refreshed.isNotEmpty) {
+          overrideTokenOnce = refreshed;
+          client?.close();
+          client = null;
+          scheduleReconnect();
+          return;
+        }
+      }
+
       if (response.statusCode == 401 || response.statusCode == 403) {
         stopStream();
         return;
@@ -104,6 +124,7 @@ Stream<String> connectSseStreamWithClient(
       }
 
       retryAttempt = 0;
+      hasRetried401WithRefresh = false;
       sub = response.stream
           .transform(utf8.decoder)
           .transform(const LineSplitter())

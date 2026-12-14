@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:signalr_netcore/signalr_client.dart';
 import '../storage/token_storage.dart';
 import 'api_endpoints.dart';
+import 'auth_session_manager.dart';
 
 /// Serviço singleton para gerenciar conexões em tempo real via SignalR (Hub /hubs/v1/tournament-draft).
 /// Escuta notificações em tempo real, como liberação de conta Steam ("ReceiveSteamUnlocked"),
@@ -198,7 +199,7 @@ class SignalRService {
 
   Future<void> _connectInternal(int epoch) async {
     try {
-      final token = await TokenStorage.getToken();
+      final token = await AuthSessionManager.instance.ensureValidAccessToken();
       if (token == null || token.isEmpty || epoch != _connectionEpoch) return;
 
       final hubUrl = ApiEndpoints.tournamentDraftHubUrl;
@@ -209,7 +210,9 @@ class SignalRService {
           .withUrl(
             hubUrl,
             options: HttpConnectionOptions(
-              accessTokenFactory: () async => (await TokenStorage.getToken()) ?? '',
+              accessTokenFactory: () async =>
+                  (await AuthSessionManager.instance.ensureValidAccessToken()) ??
+                  '',
               skipNegotiation: false,
             ),
           )
@@ -263,7 +266,7 @@ class SignalRService {
       if (epoch != _connectionEpoch || isConnected || _isRecoveringOrConnecting) {
         return;
       }
-      final token = await TokenStorage.getToken();
+      final token = await AuthSessionManager.instance.ensureValidAccessToken();
       if (token != null && token.isNotEmpty && epoch == _connectionEpoch) {
         unawaited(connect());
       }

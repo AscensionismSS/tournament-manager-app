@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../draft/models/draft_team_dto.dart';
+import '../../controllers/tournament_details_controller.dart';
 import '../../models/bracket_slot_dto.dart';
 import '../../models/match_series_summary_dto.dart';
 import '../../models/tournament_dto.dart';
@@ -32,11 +33,14 @@ class PlayoffMatchesListView extends StatefulWidget {
   final List<BracketSlotDto> slots;
   final List<MatchSeriesSummaryDto> matches;
   final bool canManage;
+  final String? currentUserId;
   final List<DraftTeamDto>? draftTeams;
   final String? initialStage;
   final int? initialRound;
   final void Function(MatchSeriesSummaryDto match, int gameIndex)? onRecordResult;
   final void Function(MatchSeriesSummaryDto match, int gameIndex)? onEditResult;
+  final void Function(MatchSeriesSummaryDto match, int gameIndex)?
+      onCaptainUploadReplay;
   final void Function(MatchSeriesSummaryDto match)? onAdminManage;
 
   const PlayoffMatchesListView({
@@ -45,11 +49,13 @@ class PlayoffMatchesListView extends StatefulWidget {
     required this.slots,
     required this.matches,
     required this.canManage,
+    this.currentUserId,
     this.draftTeams,
     this.initialStage,
     this.initialRound,
     this.onRecordResult,
     this.onEditResult,
+    this.onCaptainUploadReplay,
     this.onAdminManage,
   });
 
@@ -533,25 +539,41 @@ class _PlayoffMatchesListViewState extends State<PlayoffMatchesListView> {
                         children: subItems.map((item) {
                           final slotColor = _colorForSlot(item.slot);
                           final slotIcon = _iconForSlot(item.slot);
+                          final canCaptainUpload = !widget.canManage &&
+                              item.isRealMatch &&
+                              widget.onCaptainUploadReplay != null &&
+                              TournamentDetailsController
+                                  .isCaptainEligibleForReplay(
+                                tournament: widget.tournament,
+                                match: item.match,
+                                draftTeams: widget.draftTeams,
+                                canManage: widget.canManage,
+                                currentUserId: widget.currentUserId,
+                              );
 
                           return TournamentSeriesCard(
                             match: item.match,
                             isMobile: isMobile,
                             customCardWidth: calculatedCardWidth,
                             isAdmin: widget.canManage && item.isRealMatch,
+                            canCaptainUploadReplay: canCaptainUpload,
                             draftTeams: widget.draftTeams,
                             tournamentTeams: widget.tournament.teams,
                             stageBadgeLabel: item.slot.cardBadgeLabel,
                             stageBadgeColor: slotColor,
                             stageBadgeIcon: slotIcon,
                             isResultSubmissionLocked:
-                                widget.tournament.isResultSubmissionLocked,
+                                !widget.tournament.status.isFinished &&
+                                    widget.tournament.isResultSubmissionLocked,
                             resultLockReason:
                                 widget.tournament.resultLockReason,
                             onRecordResult:
                                 item.isRealMatch ? widget.onRecordResult : null,
                             onEditResult:
                                 item.isRealMatch ? widget.onEditResult : null,
+                            onCaptainUploadReplay: canCaptainUpload
+                                ? widget.onCaptainUploadReplay
+                                : null,
                             onAdminManage:
                                 item.isRealMatch ? widget.onAdminManage : null,
                             onTap: (match) {

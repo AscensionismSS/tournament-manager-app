@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/shared_widgets/shared_widgets.dart';
 import '../../../core/theme/theme.dart';
+import '../../tsurus_live/controllers/tsurus_live_controller.dart';
 import '../models/home_destination.dart';
 import 'widgets/home_destination_card.dart';
 import 'widgets/home_hero_banner.dart';
@@ -17,7 +18,6 @@ class HomeScreen extends StatelessWidget {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final horizontalPadding = AppPageLayout.horizontalPadding(context);
     final isDesktopGrid = screenWidth >= 900;
-    const destinations = HomeDestination.playerDestinations;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -150,39 +150,52 @@ class HomeScreen extends StatelessWidget {
                               ],
                             ),
                             const SizedBox(height: 14),
-                            if (isDesktopGrid)
-                              IntrinsicHeight(
-                                child: Row(
+                            ValueListenableBuilder<int>(
+                              valueListenable:
+                                  TsurusLiveController.liveCountNotifier,
+                              builder: (context, tsurusLiveCount, _) {
+                                final destinations =
+                                    HomeDestination.resolvePlayerDestinations(
+                                  tsurusLiveCount: tsurusLiveCount,
+                                );
+
+                                if (isDesktopGrid) {
+                                  return IntrinsicHeight(
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        for (int i = 0;
+                                            i < destinations.length;
+                                            i++) ...[
+                                          if (i > 0) const SizedBox(width: 18),
+                                          Expanded(
+                                            child: HomeDestinationCard(
+                                              destination: destinations[i],
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  );
+                                }
+
+                                return Column(
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
                                     for (int i = 0;
                                         i < destinations.length;
                                         i++) ...[
-                                      if (i > 0) const SizedBox(width: 18),
-                                      Expanded(
-                                        child: HomeDestinationCard(
-                                          destination: destinations[i],
-                                        ),
+                                      if (i > 0) const SizedBox(height: 14),
+                                      HomeDestinationCard(
+                                        destination: destinations[i],
                                       ),
                                     ],
                                   ],
-                                ),
-                              )
-                            else
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  for (int i = 0;
-                                      i < destinations.length;
-                                      i++) ...[
-                                    if (i > 0) const SizedBox(height: 14),
-                                    HomeDestinationCard(
-                                      destination: destinations[i],
-                                    ),
-                                  ],
-                                ],
-                              ),
+                                );
+                              },
+                            ),
                           ],
                         ),
                       ],

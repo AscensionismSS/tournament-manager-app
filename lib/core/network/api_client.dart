@@ -1,11 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../feedback/app_feedback.dart';
 import '../navigation/app_router.dart';
-import '../storage/token_storage.dart';
-import 'signalr_service.dart';
-import 'tournament_events_service.dart';
+import 'auth_session_manager.dart';
 
 /// Exceção padronizada para erros de comunicação com a API.
 /// Extrai e formata automaticamente respostas do padrão RFC 7807 (ProblemDetails).
@@ -32,188 +31,142 @@ class ApiClient {
 
   static const Duration _timeout = Duration(seconds: 15);
   static const Duration _uploadTimeout = Duration(seconds: 120);
-  static final http.Client _client = http.Client();
+  static http.Client _client = http.Client();
   static bool _isHandlingUnauthorized = false;
+
+  @visibleForTesting
+  static void setHttpClientForTest(http.Client client) {
+    _client = client;
+  }
+
+  @visibleForTesting
+  static void resetHttpClientForTest() {
+    _client = http.Client();
+  }
 
   /// Executa uma requisição POST
   static Future<Map<String, dynamic>> post(
     String url, {
     Map<String, dynamic>? body,
     bool requiresAuth = true,
-  }) async {
-    final headers = await _buildHeaders(requiresAuth);
-
-    try {
-      final response = await _client
-          .post(
-            Uri.parse(url),
-            headers: headers,
-            body: body != null ? jsonEncode(body) : null,
-          )
-          .timeout(_timeout);
-
-      return await _handleResponse(response, requiresAuth: requiresAuth);
-    } on TimeoutException {
-      throw const ApiException(
-        statusCode: 408,
-        message: 'A requisição demorou muito para responder (tempo esgotado).',
+  }) =>
+      _sendWithAuthRetry(
+        (headers) => _client.post(
+          Uri.parse(url),
+          headers: headers,
+          body: body != null ? jsonEncode(body) : null,
+        ),
+        requiresAuth: requiresAuth,
+        timeoutMessage: 'A requisição demorou muito para responder (tempo esgotado).',
+        connectionErrorMessage:
+            'Não foi possível conectar ao servidor. Verifique sua conexão.',
       );
-    } on ApiException {
-      rethrow;
-    } on http.ClientException {
-      throw const ApiException(
-        statusCode: 0,
-        message: 'Não foi possível conectar ao servidor. Verifique sua conexão.',
-      );
-    } catch (_) {
-      throw const ApiException(
-        statusCode: -1,
-        message: 'Não foi possível concluir a comunicação com o servidor.',
-      );
-    }
-  }
 
   /// Executa uma requisição PUT
   static Future<Map<String, dynamic>> put(
     String url, {
     Map<String, dynamic>? body,
     bool requiresAuth = true,
-  }) async {
-    final headers = await _buildHeaders(requiresAuth);
-
-    try {
-      final response = await _client
-          .put(
-            Uri.parse(url),
-            headers: headers,
-            body: body != null ? jsonEncode(body) : null,
-          )
-          .timeout(_timeout);
-
-      return await _handleResponse(response, requiresAuth: requiresAuth);
-    } on TimeoutException {
-      throw const ApiException(
-        statusCode: 408,
-        message: 'A requisição demorou muito para responder (tempo esgotado).',
+  }) =>
+      _sendWithAuthRetry(
+        (headers) => _client.put(
+          Uri.parse(url),
+          headers: headers,
+          body: body != null ? jsonEncode(body) : null,
+        ),
+        requiresAuth: requiresAuth,
+        timeoutMessage: 'A requisição demorou muito para responder (tempo esgotado).',
+        connectionErrorMessage:
+            'Não foi possível conectar ao servidor. Verifique sua conexão.',
       );
-    } on ApiException {
-      rethrow;
-    } on http.ClientException {
-      throw const ApiException(
-        statusCode: 0,
-        message: 'Não foi possível conectar ao servidor. Verifique sua conexão.',
-      );
-    } catch (_) {
-      throw const ApiException(
-        statusCode: -1,
-        message: 'Não foi possível concluir a comunicação com o servidor.',
-      );
-    }
-  }
 
   /// Executa uma requisição PATCH
   static Future<Map<String, dynamic>> patch(
     String url, {
     Map<String, dynamic>? body,
     bool requiresAuth = true,
-  }) async {
-    final headers = await _buildHeaders(requiresAuth);
-
-    try {
-      final response = await _client
-          .patch(
-            Uri.parse(url),
-            headers: headers,
-            body: body != null ? jsonEncode(body) : null,
-          )
-          .timeout(_timeout);
-
-      return await _handleResponse(response, requiresAuth: requiresAuth);
-    } on TimeoutException {
-      throw const ApiException(
-        statusCode: 408,
-        message: 'A requisição demorou muito para responder (tempo esgotado).',
+  }) =>
+      _sendWithAuthRetry(
+        (headers) => _client.patch(
+          Uri.parse(url),
+          headers: headers,
+          body: body != null ? jsonEncode(body) : null,
+        ),
+        requiresAuth: requiresAuth,
+        timeoutMessage: 'A requisição demorou muito para responder (tempo esgotado).',
+        connectionErrorMessage:
+            'Não foi possível conectar ao servidor. Verifique sua conexão.',
       );
-    } on ApiException {
-      rethrow;
-    } on http.ClientException {
-      throw const ApiException(
-        statusCode: 0,
-        message: 'Não foi possível conectar ao servidor. Verifique sua conexão.',
-      );
-    } catch (_) {
-      throw const ApiException(
-        statusCode: -1,
-        message: 'Não foi possível concluir a comunicação com o servidor.',
-      );
-    }
-  }
 
   /// Executa uma requisição GET
   static Future<Map<String, dynamic>> get(
     String url, {
     bool requiresAuth = true,
-  }) async {
-    final headers = await _buildHeaders(requiresAuth);
-
-    try {
-      final response = await _client
-          .get(
-            Uri.parse(url),
-            headers: headers,
-          )
-          .timeout(_timeout);
-
-      return await _handleResponse(response, requiresAuth: requiresAuth);
-    } on TimeoutException {
-      throw const ApiException(
-        statusCode: 408,
-        message: 'Tempo esgotado ao buscar dados.',
+  }) =>
+      _sendWithAuthRetry(
+        (headers) => _client.get(
+          Uri.parse(url),
+          headers: headers,
+        ),
+        requiresAuth: requiresAuth,
+        timeoutMessage: 'Tempo esgotado ao buscar dados.',
+        connectionErrorMessage:
+            'Não foi possível conectar ao servidor. Verifique sua conexão.',
       );
-    } on ApiException {
-      rethrow;
-    } on http.ClientException {
-      throw const ApiException(
-        statusCode: 0,
-        message: 'Não foi possível conectar ao servidor. Verifique sua conexão.',
-      );
-    } catch (_) {
-      throw const ApiException(
-        statusCode: -1,
-        message: 'Não foi possível concluir a comunicação com o servidor.',
-      );
-    }
-  }
 
   /// Executa uma requisição DELETE
   static Future<Map<String, dynamic>> delete(
     String url, {
     Map<String, dynamic>? body,
     bool requiresAuth = true,
+  }) =>
+      _sendWithAuthRetry(
+        (headers) => _client.delete(
+          Uri.parse(url),
+          headers: headers,
+          body: body != null ? jsonEncode(body) : null,
+        ),
+        requiresAuth: requiresAuth,
+        timeoutMessage: 'Tempo esgotado ao excluir dados.',
+        connectionErrorMessage:
+            'Não foi possível conectar ao servidor. Verifique sua conexão.',
+      );
+
+  static Future<Map<String, dynamic>> _sendWithAuthRetry(
+    Future<http.Response> Function(Map<String, String> headers) sendRequest, {
+    required bool requiresAuth,
+    required String timeoutMessage,
+    required String connectionErrorMessage,
   }) async {
     final headers = await _buildHeaders(requiresAuth);
+    final usedToken = _extractBearerToken(headers);
 
     try {
-      final response = await _client
-          .delete(
-            Uri.parse(url),
-            headers: headers,
-            body: body != null ? jsonEncode(body) : null,
-          )
-          .timeout(_timeout);
+      var response = await sendRequest(headers).timeout(_timeout);
+
+      if (response.statusCode == 401 && requiresAuth) {
+        final refreshedToken = await AuthSessionManager.instance.refreshSession(
+          failedAccessToken: usedToken,
+        );
+        if (refreshedToken != null && refreshedToken.isNotEmpty) {
+          final retryHeaders = Map<String, String>.from(headers)
+            ..['Authorization'] = 'Bearer $refreshedToken';
+          response = await sendRequest(retryHeaders).timeout(_timeout);
+        }
+      }
 
       return await _handleResponse(response, requiresAuth: requiresAuth);
     } on TimeoutException {
-      throw const ApiException(
+      throw ApiException(
         statusCode: 408,
-        message: 'Tempo esgotado ao excluir dados.',
+        message: timeoutMessage,
       );
     } on ApiException {
       rethrow;
     } on http.ClientException {
-      throw const ApiException(
+      throw ApiException(
         statusCode: 0,
-        message: 'Não foi possível conectar ao servidor. Verifique sua conexão.',
+        message: connectionErrorMessage,
       );
     } catch (_) {
       throw const ApiException(
@@ -233,21 +186,15 @@ class ApiClient {
     Map<String, String>? fields,
     bool requiresAuth = true,
   }) async {
-    try {
+    Future<http.Response> sendMultipart(String? token) async {
       final request = http.MultipartRequest(method.toUpperCase(), Uri.parse(url));
-
-      if (requiresAuth) {
-        final token = await TokenStorage.getToken();
-        if (token != null && token.isNotEmpty) {
-          request.headers['Authorization'] = 'Bearer $token';
-        }
+      if (requiresAuth && token != null && token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
       }
       request.headers['Accept'] = 'application/json';
-
       if (fields != null) {
         request.fields.addAll(fields);
       }
-
       request.files.add(
         http.MultipartFile.fromBytes(
           fileField,
@@ -255,10 +202,25 @@ class ApiClient {
           filename: fileName,
         ),
       );
-
       final streamedResponse =
           await _client.send(request).timeout(_uploadTimeout);
-      final response = await http.Response.fromStream(streamedResponse);
+      return http.Response.fromStream(streamedResponse);
+    }
+
+    try {
+      final initialToken = requiresAuth
+          ? await AuthSessionManager.instance.ensureValidAccessToken()
+          : null;
+      var response = await sendMultipart(initialToken);
+
+      if (response.statusCode == 401 && requiresAuth) {
+        final refreshedToken = await AuthSessionManager.instance.refreshSession(
+          failedAccessToken: initialToken,
+        );
+        if (refreshedToken != null && refreshedToken.isNotEmpty) {
+          response = await sendMultipart(refreshedToken);
+        }
+      }
 
       return await _handleResponse(response, requiresAuth: requiresAuth);
     } on TimeoutException {
@@ -281,6 +243,13 @@ class ApiClient {
     }
   }
 
+  static String? _extractBearerToken(Map<String, String> headers) {
+    final auth = headers['Authorization'];
+    if (auth == null || !auth.startsWith('Bearer ')) return null;
+    final token = auth.substring(7).trim();
+    return token.isEmpty ? null : token;
+  }
+
   static Future<Map<String, String>> _buildHeaders(bool requiresAuth) async {
     final headers = <String, String>{
       'Content-Type': 'application/json',
@@ -288,7 +257,7 @@ class ApiClient {
     };
 
     if (requiresAuth) {
-      final token = await TokenStorage.getToken();
+      final token = await AuthSessionManager.instance.ensureValidAccessToken();
       if (token != null && token.isNotEmpty) {
         headers['Authorization'] = 'Bearer $token';
       }
@@ -326,7 +295,7 @@ class ApiClient {
       final rawDetail = bodyJson['detail'] ?? bodyJson['message'] ?? bodyJson['error'];
       final detailMessage = rawDetail is String && rawDetail.trim().isNotEmpty
           ? rawDetail.trim()
-          : null;
+          : AuthSessionManager.instance.lastUnauthorizedDetail;
       await _handleUnauthorized(detailMessage: detailMessage);
     }
 
@@ -346,10 +315,7 @@ class ApiClient {
     _isHandlingUnauthorized = true;
 
     try {
-      TournamentEventsService.instance.stopGlobalStream();
-      TournamentEventsService.instance.clearAll();
-      await SignalRService.instance.stop();
-      await TokenStorage.clear();
+      await AuthSessionManager.instance.clearLocalSession();
       AppRouter.router.go('/login');
 
       final context = AppRouter.rootNavigatorKey.currentContext;

@@ -61,6 +61,7 @@ class TournamentWebhookEventDto {
   /// Indica se é o evento de coroação do campeão ou avanço importante
   bool get isHighlightEvent =>
       eventType == 'TournamentCompleted' ||
+      eventType == 'GrandFinalCompleted' ||
       eventType == 'PlayoffsGenerated' ||
       eventType == 'GroupStageCompleted' ||
       eventType == 'TournamentStarted' ||
@@ -83,6 +84,7 @@ class TournamentWebhookEventDto {
         return Icons.account_tree_rounded;
       case 'BracketProgressed':
         return Icons.trending_up_rounded;
+      case 'GrandFinalCompleted':
       case 'TournamentCompleted':
         return Icons.emoji_events_rounded;
       case 'MatchReverted':

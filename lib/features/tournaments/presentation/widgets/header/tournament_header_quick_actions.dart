@@ -23,6 +23,7 @@ class TournamentHeaderQuickActions extends StatelessWidget {
   final VoidCallback onCloseRegistrations;
   final VoidCallback onStartTournament;
   final VoidCallback? onAdvanceToPlayoffs;
+  final VoidCallback? onCompleteTournament;
   final VoidCallback? onRevertToGroupStage;
   final VoidCallback? onDeleteTournament;
   final VoidCallback? onLockResults;
@@ -43,6 +44,7 @@ class TournamentHeaderQuickActions extends StatelessWidget {
     required this.onCloseRegistrations,
     required this.onStartTournament,
     this.onAdvanceToPlayoffs,
+    this.onCompleteTournament,
     this.onRevertToGroupStage,
     this.onDeleteTournament,
     this.onLockResults,
@@ -54,7 +56,6 @@ class TournamentHeaderQuickActions extends StatelessWidget {
     final bool isOpen = tournament.isRegistrationOpen;
     final bool isDraftStatus = tournament.status == TournamentStatus.draft;
     final bool isDraftingStatus = tournament.status == TournamentStatus.drafting;
-    final bool isCompletedStatus = tournament.status == TournamentStatus.completed;
     final bool canStart = canManage && tournament.canStartTournament;
     final int registeredCount =
         tournament.registeredPlayerCount ?? tournament.draftPlayerPool.length;
@@ -92,16 +93,6 @@ class TournamentHeaderQuickActions extends StatelessWidget {
               ? 'Necessário mínimo de $minPlayersForDraft jogadores inscritos ($registeredCount/$minPlayersForDraft).'
               : 'Número mínimo de jogadores inscritos ainda não atingido.';
         }
-
-        // 3. Travar / Selar Campeonato (Admin após final)
-        final String lockDetails =
-            tournament.resultLockReason != null &&
-                    tournament.resultLockReason!.trim().isNotEmpty
-                ? '\nMotivo: ${tournament.resultLockReason!.trim()}'
-                : '';
-        final String? sealedBlockedReason = tournament.isResultSubmissionLocked
-            ? 'Campeonato travado pela administração. Edições, replays, rollbacks e exclusão estão bloqueados.$lockDetails'
-            : null;
 
         return Wrap(
           spacing: 10,
@@ -162,22 +153,15 @@ class TournamentHeaderQuickActions extends StatelessWidget {
                   variant: AppButtonVariant.primary,
                   onPressed: onAdvanceToPlayoffs,
                 ),
-              if (isCompletedStatus && onLockResults != null)
-                AppBlockedAction(
-                  blockedReason: sealedBlockedReason,
-                  child: AppButton(
-                    text: tournament.isResultSubmissionLocked
-                        ? 'CAMPEONATO TRAVADO'
-                        : 'TRAVAR CAMPEONATO',
-                    icon: Icons.lock_rounded,
-                    size: AppButtonSize.small,
-                    variant: tournament.isResultSubmissionLocked
-                        ? AppButtonVariant.secondary
-                        : AppButtonVariant.primary,
-                    onPressed: tournament.isResultSubmissionLocked
-                        ? null
-                        : onLockResults,
-                  ),
+              if (tournament.canCompleteTournament &&
+                  onCompleteTournament != null)
+                AppButton(
+                  text: 'FINALIZAR TORNEIO',
+                  icon: Icons.verified_rounded,
+                  size: AppButtonSize.small,
+                  variant: AppButtonVariant.primary,
+                  customColor: AppColors.dotaGold,
+                  onPressed: onCompleteTournament,
                 ),
               PopupMenuButton<String>(
                       tooltip: 'Gerenciamento do Torneio',

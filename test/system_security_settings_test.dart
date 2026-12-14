@@ -458,7 +458,7 @@ void main() {
       );
       final adminCtrl = AdminTournamentsController();
       final created = await adminCtrl.createTournament(
-        const CreateTournamentRequest(
+        CreateTournamentRequest(
           name: 'Campeonato Teste',
           type: 1,
           playoffFormat: 1,
@@ -468,6 +468,7 @@ void main() {
           playoffSeriesFormat: 3,
           grandFinalSeriesFormat: 3,
           enableDraftMode: true,
+          startDateUtc: DateTime.utc(2026, 12, 20, 12),
         ),
       );
       expect(created, isFalse);

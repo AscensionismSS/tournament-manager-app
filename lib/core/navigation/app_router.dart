@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/admin/invitations/presentation/invitations_admin_screen.dart';
 import '../../features/admin/members/controllers/admin_members_controller.dart';
 import '../../features/admin/members/presentation/admin_members_screen.dart';
+import '../../features/admin/pending_results/presentation/admin_pending_results_screen.dart';
 import '../../features/tournaments/models/tournament_dto.dart';
 import '../../features/admin/tournaments/presentation/admin_tournaments_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
@@ -18,6 +19,7 @@ import '../../features/tsurus_live/presentation/tsurus_live_screen.dart';
 import '../../features/tournaments/controllers/tournament_details_controller.dart';
 import '../../features/tournaments/presentation/tournament_details_screen.dart';
 import '../../features/tournaments/presentation/tournaments_screen.dart';
+import '../network/auth_session_manager.dart';
 import '../storage/token_storage.dart';
 import 'app_mode.dart';
 
@@ -56,7 +58,7 @@ class AppRouter {
     navigatorKey: rootNavigatorKey,
     initialLocation: '/login',
     redirect: (context, state) async {
-      final hasToken = await TokenStorage.hasToken();
+      final hasToken = await AuthSessionManager.instance.hasValidSession();
       final isLoggingIn = state.matchedLocation == '/login';
       final isPublicRoute = isLoggingIn ||
           state.matchedLocation.startsWith('/register');
@@ -315,6 +317,14 @@ class AppRouter {
             pageBuilder: (context, state) => _buildSubtleFadePage(
               key: state.pageKey,
               child: const AdminTournamentsScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/tournaments/pending-results',
+            name: 'admin_tournaments_pending_results',
+            pageBuilder: (context, state) => _buildSubtleFadePage(
+              key: state.pageKey,
+              child: const AdminPendingResultsScreen(),
             ),
           ),
           GoRoute(

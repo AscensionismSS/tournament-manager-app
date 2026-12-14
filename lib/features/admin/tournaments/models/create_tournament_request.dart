@@ -10,6 +10,7 @@ class CreateTournamentRequest {
   final int grandFinalSeriesFormat; // 1 = Bo1, 3 = Bo3, 5 = Bo5
   final bool enableDraftMode;
   final String? bannerUrl;
+  final DateTime startDateUtc;
 
   const CreateTournamentRequest({
     required this.name,
@@ -22,6 +23,7 @@ class CreateTournamentRequest {
     required this.grandFinalSeriesFormat,
     required this.enableDraftMode,
     this.bannerUrl,
+    required this.startDateUtc,
   });
 
   Map<String, dynamic> toJson() {
@@ -34,6 +36,7 @@ class CreateTournamentRequest {
       'playoffSeriesFormat': playoffSeriesFormat,
       'grandFinalSeriesFormat': grandFinalSeriesFormat,
       'enableDraftMode': enableDraftMode,
+      'startDateUtc': startDateUtc.toUtc().toIso8601String(),
     };
 
     if (groupStageFormat != null) {

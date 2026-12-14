@@ -101,6 +101,8 @@ class TournamentDto {
   final String? championId;
   final String? championName;
   final DateTime createdAtUtc;
+  final DateTime? startDateUtc;
+  final DateTime? endDateUtc;
   final List<TournamentTeamDto> teams;
   final List<BracketSlotDto> bracketSlots;
   final int version;
@@ -130,6 +132,8 @@ class TournamentDto {
     this.championId,
     this.championName,
     required this.createdAtUtc,
+    this.startDateUtc,
+    this.endDateUtc,
     this.teams = const [],
     this.bracketSlots = const [],
     this.version = 1,
@@ -168,6 +172,8 @@ class TournamentDto {
         json['createdAtUtc'],
         fallback: DateTime.now(),
       )!,
+      startDateUtc: AppDateFormatter.tryParse(json['startDateUtc']),
+      endDateUtc: AppDateFormatter.tryParse(json['endDateUtc']),
       teams: rawTeams
           .whereType<Map<String, dynamic>>()
           .map(TournamentTeamDto.fromJson)
@@ -227,8 +233,28 @@ class TournamentDto {
 
   String get formattedDateOnly => AppDateFormatter.formatDate(createdAtUtc);
 
-  String get periodSummaryLabel =>
-      'Criado em ${AppDateFormatter.formatDate(createdAtUtc)}';
+  String get formattedStartDate => startDateUtc != null
+      ? AppDateFormatter.formatDate(startDateUtc)
+      : 'Não definida';
+
+  String? get formattedEndDate => endDateUtc != null
+      ? AppDateFormatter.formatDate(endDateUtc)
+      : null;
+
+  String get periodSummaryLabel {
+    if (startDateUtc != null && endDateUtc != null) {
+      return 'Início: ${AppDateFormatter.formatDate(startDateUtc)} • Término: ${AppDateFormatter.formatDate(endDateUtc)}';
+    }
+    if (startDateUtc != null) {
+      return 'Início: ${AppDateFormatter.formatDate(startDateUtc)} • Término: Ainda não definido';
+    }
+    return 'Criado em ${AppDateFormatter.formatDate(createdAtUtc)}';
+  }
+
+  bool get canCompleteTournament =>
+      status == TournamentStatus.playoffs &&
+      championId != null &&
+      championId!.trim().isNotEmpty;
 
   /// Status principal único para exibição limpa no topo do banner
   String get bannerPrimaryStatusLabel => status.label;

@@ -62,8 +62,9 @@ class TournamentHeaderBanner extends StatelessWidget {
           },
         ),
 
-        // Faixa Informativa Exclusiva quando o Torneio estiver com envio de resultados travado
-        if (tournament.isResultSubmissionLocked)
+        // Faixa Informativa Exclusiva quando o Torneio estiver com envio de resultados travado (e ainda não finalizado)
+        if (tournament.isResultSubmissionLocked &&
+            !tournament.status.isFinished)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             decoration: BoxDecoration(

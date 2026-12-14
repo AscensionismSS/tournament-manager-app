@@ -61,6 +61,9 @@ class ApiEndpoints {
       if (scheme != 'https' && !(kDebugMode && scheme == 'http')) {
         return null;
       }
+      if (parsed.host.isEmpty || parsed.userInfo.isNotEmpty) {
+        return null;
+      }
       return clean;
     }
     final uri = Uri.parse(baseUrl);
@@ -72,6 +75,9 @@ class ApiEndpoints {
   // 1. Autenticação & Sessão (AuthController)
   // ==========================================
   static String get authLogin => '$baseUrl/auth/login';
+  static String get authRefresh => '$baseUrl/auth/refresh';
+  static String get authLogout => '$baseUrl/auth/logout';
+  static String get authLogoutAll => '$baseUrl/auth/logout-all';
   static String get authRegisterInvite => '$baseUrl/auth/register-invite';
   static String get authMe => '$baseUrl/auth/me';
   static String get authUpdateRoles => '$baseUrl/auth/roles';
@@ -150,6 +156,8 @@ class ApiEndpoints {
   static String tournamentUnlockResults(String id) =>
       '$baseUrl/tournaments/$id/results/unlock';
   static String tournamentStart(String id) => '$baseUrl/tournaments/$id/start';
+  static String tournamentComplete(String id) =>
+      '$baseUrl/tournaments/$id/complete';
   static String tournamentAdvanceToPlayoffs(String id) =>
       '$baseUrl/tournaments/$id/playoffs/generate';
   static String tournamentRevertToGroupStage(String id) =>
@@ -210,6 +218,27 @@ class ApiEndpoints {
   static String matchGameWalkover(String id, int gameNumber) => '$baseUrl/matches/$id/games/$gameNumber/walkover';
   static String matchRemoveLastGame(String id) => '$baseUrl/matches/$id/games/last';
   static String matchRollback(String id) => '$baseUrl/matches/$id/rollback';
+  static String pendingReplaySubmissions({
+    String? tournamentId,
+    String? status,
+  }) {
+    final params = <String, String>{};
+    if (tournamentId != null && tournamentId.trim().isNotEmpty) {
+      params['tournamentId'] = tournamentId.trim();
+    }
+    if (status != null && status.trim().isNotEmpty) {
+      params['status'] = status.trim();
+    }
+    if (params.isEmpty) return '$baseUrl/matches/pending-submissions';
+    final query = params.entries
+        .map((e) => '${e.key}=${Uri.encodeComponent(e.value)}')
+        .join('&');
+    return '$baseUrl/matches/pending-submissions?$query';
+  }
+  static String approvePendingReplaySubmission(String submissionId) =>
+      '$baseUrl/matches/pending-submissions/${Uri.encodeComponent(submissionId.trim())}/approve';
+  static String rejectPendingReplaySubmission(String submissionId) =>
+      '$baseUrl/matches/pending-submissions/${Uri.encodeComponent(submissionId.trim())}/reject';
 
   // ==========================================
   // 6. Convites (InvitationsController)

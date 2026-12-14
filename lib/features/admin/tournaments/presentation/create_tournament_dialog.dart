@@ -107,6 +107,15 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
         AppFeedback.showWarning(context, message: nameError);
         return;
       }
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      if (_wizardState.startDate.isBefore(today)) {
+        AppFeedback.showWarning(
+          context,
+          message: 'A data de início do campeonato não pode ser anterior a hoje.',
+        );
+        return;
+      }
       _wizardState.name = name;
     }
 
@@ -178,6 +187,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
         grandFinalSeriesFormat: _wizardState.numericGrandFinalSeriesFormat,
         enableDraftMode: _wizardState.enableDraftMode,
         bannerUrl: _wizardState.bannerUrl,
+        startDateUtc: _wizardState.startDateUtc,
       );
 
       final success = await widget.controller.createTournament(request);
@@ -254,6 +264,9 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
           onTeamCountChanged: (count) {
             setState(() => _wizardState.teamCount = count);
             _loadOptionsForTeamCount(count);
+          },
+          onStartDateChanged: (date) {
+            setState(() => _wizardState.startDate = DateTime(date.year, date.month, date.day));
           },
           onBannerChanged: () => setState(() {}),
         );
@@ -369,47 +382,50 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
   Widget _buildFooterActions() {
     final bool isBusy = _isSubmitting || widget.controller.isCreating;
     return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        if (_currentStep > 1) ...[
-          AppButton(
-            text: 'VOLTAR',
-            variant: AppButtonVariant.secondary,
-            size: AppButtonSize.medium,
-            onPressed: isBusy ? null : _onPreviousStep,
-          ),
-          const SizedBox(width: 10),
-        ] else ...[
-          AppButton(
-            text: 'CANCELAR',
-            variant: AppButtonVariant.secondary,
-            size: AppButtonSize.medium,
-            onPressed: isBusy
-                ? null
-                : () async {
-                    final canPop = await _handlePopScope();
-                    if (canPop && mounted) {
-                      Navigator.of(context).pop(false);
-                    }
-                  },
-          ),
-          const SizedBox(width: 10),
-        ],
-        if (_currentStep < 4)
-          AppButton(
-            text: 'PRÓXIMO',
-            icon: Icons.arrow_forward_rounded,
-            size: AppButtonSize.medium,
-            onPressed: _onNextStep,
-          )
-        else
-          AppButton(
-            text: 'CRIAR CAMPEONATO',
-            icon: Icons.emoji_events_rounded,
-            size: AppButtonSize.medium,
-            isLoading: isBusy,
-            onPressed: isBusy ? null : _onSubmit,
-          ),
+        Expanded(
+          child: _currentStep > 1
+              ? AppButton(
+                  text: 'VOLTAR',
+                  variant: AppButtonVariant.secondary,
+                  size: AppButtonSize.medium,
+                  isFullWidth: true,
+                  onPressed: isBusy ? null : _onPreviousStep,
+                )
+              : AppButton(
+                  text: 'CANCELAR',
+                  variant: AppButtonVariant.secondary,
+                  size: AppButtonSize.medium,
+                  isFullWidth: true,
+                  onPressed: isBusy
+                      ? null
+                      : () async {
+                          final canPop = await _handlePopScope();
+                          if (canPop && mounted) {
+                            Navigator.of(context).pop(false);
+                          }
+                        },
+                ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _currentStep < 4
+              ? AppButton(
+                  text: 'PRÓXIMO',
+                  icon: Icons.arrow_forward_rounded,
+                  size: AppButtonSize.medium,
+                  isFullWidth: true,
+                  onPressed: _onNextStep,
+                )
+              : AppButton(
+                  text: 'CRIAR CAMPEONATO',
+                  icon: Icons.emoji_events_rounded,
+                  size: AppButtonSize.medium,
+                  isFullWidth: true,
+                  isLoading: isBusy,
+                  onPressed: isBusy ? null : _onSubmit,
+                ),
+        ),
       ],
     );
   }

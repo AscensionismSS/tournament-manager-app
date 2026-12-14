@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../core/theme/theme.dart';
+import '../../controllers/tournament_details_controller.dart';
 import '../../models/match_series_summary_dto.dart';
 import '../../models/tournament_dto.dart';
 import '../../models/tournament_team_dto.dart';
@@ -19,8 +20,11 @@ class TournamentRoundSection extends StatelessWidget {
   final List<TournamentTeamDto>? byeTeams;
   final void Function(MatchSeriesSummaryDto match)? onMatchTap;
   final bool isAdmin;
+  final String? currentUserId;
   final void Function(MatchSeriesSummaryDto match, int gameIndex)? onRecordResult;
   final void Function(MatchSeriesSummaryDto match, int gameIndex)? onEditResult;
+  final void Function(MatchSeriesSummaryDto match, int gameIndex)?
+      onCaptainUploadReplay;
   final void Function(MatchSeriesSummaryDto match)? onAdminManage;
   final List<DraftTeamDto>? draftTeams;
 
@@ -33,8 +37,10 @@ class TournamentRoundSection extends StatelessWidget {
     this.byeTeams,
     this.onMatchTap,
     this.isAdmin = false,
+    this.currentUserId,
     this.onRecordResult,
     this.onEditResult,
+    this.onCaptainUploadReplay,
     this.onAdminManage,
     this.draftTeams,
   });
@@ -133,20 +139,36 @@ class TournamentRoundSection extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 ...roundMatches.map(
-                  (m) => TournamentSeriesCard(
-                    match: m,
-                    isMobile: isMobile,
-                    customCardWidth: calculatedCardWidth,
-                    onTap: onMatchTap,
-                    isAdmin: isAdmin,
-                    onRecordResult: onRecordResult,
-                    onEditResult: onEditResult,
-                    onAdminManage: onAdminManage,
-                    draftTeams: draftTeams,
-                    tournamentTeams: tournament.teams,
-                    isResultSubmissionLocked: tournament.isResultSubmissionLocked,
-                    resultLockReason: tournament.resultLockReason,
-                  ),
+                  (m) {
+                    final canCaptainUpload = !isAdmin &&
+                        onCaptainUploadReplay != null &&
+                        TournamentDetailsController.isCaptainEligibleForReplay(
+                          tournament: tournament,
+                          match: m,
+                          draftTeams: draftTeams,
+                          canManage: isAdmin,
+                          currentUserId: currentUserId,
+                        );
+                    return TournamentSeriesCard(
+                      match: m,
+                      isMobile: isMobile,
+                      customCardWidth: calculatedCardWidth,
+                      onTap: onMatchTap,
+                      isAdmin: isAdmin,
+                      canCaptainUploadReplay: canCaptainUpload,
+                      onRecordResult: onRecordResult,
+                      onEditResult: onEditResult,
+                      onCaptainUploadReplay:
+                          canCaptainUpload ? onCaptainUploadReplay : null,
+                      onAdminManage: onAdminManage,
+                      draftTeams: draftTeams,
+                      tournamentTeams: tournament.teams,
+                      isResultSubmissionLocked:
+                          !tournament.status.isFinished &&
+                              tournament.isResultSubmissionLocked,
+                      resultLockReason: tournament.resultLockReason,
+                    );
+                  },
                 ),
                 ...resolvedByeTeams.map(
                   (team) => TournamentByeCard(

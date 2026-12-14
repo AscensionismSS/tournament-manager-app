@@ -211,6 +211,12 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                               context,
                               _controller,
                             ),
+                            onCompleteTournament: () =>
+                                TournamentActionDialogs.completeTournament(
+                              context,
+                              _controller,
+                              t,
+                            ),
                             onRevertToGroupStage: () =>
                                 TournamentActionDialogs.revertToGroupStage(
                               context,
@@ -233,7 +239,11 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          _buildActiveTabContent(t, canManage: canManage),
+                          _buildActiveTabContent(
+                            t,
+                            canManage: canManage,
+                            currentUserId: userProfile?.userId,
+                          ),
                         ],
                       ),
                     ),
@@ -247,7 +257,11 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
     );
   }
 
-  Widget _buildActiveTabContent(TournamentDto t, {required bool canManage}) {
+  Widget _buildActiveTabContent(
+    TournamentDto t, {
+    required bool canManage,
+    String? currentUserId,
+  }) {
     switch (_controller.activeTab) {
       case TournamentDetailTab.overview:
         return TournamentOverviewTab(tournament: t);
@@ -271,12 +285,14 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
           groupTables: _controller.groupTables,
         );
       case TournamentDetailTab.matches:
+        final allowMatchResultEdits = !t.status.isFinished;
         return TournamentMatchesTab(
           tournament: t,
           matches: _controller.matches,
           draftTeams: _controller.draftSnapshot?.teams,
           isAdmin: canManage,
-          onRecordResult: canManage
+          currentUserId: currentUserId,
+          onRecordResult: canManage && allowMatchResultEdits
               ? (match, gIdx) => TournamentActionDialogs.recordResult(
                     context,
                     _controller,
@@ -284,8 +300,16 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                     gIdx,
                   )
               : null,
-          onEditResult: canManage
+          onEditResult: canManage && allowMatchResultEdits
               ? (match, gIdx) => TournamentActionDialogs.editResult(
+                    context,
+                    _controller,
+                    match,
+                    gIdx,
+                  )
+              : null,
+          onCaptainUploadReplay: !canManage && allowMatchResultEdits
+              ? (match, gIdx) => TournamentActionDialogs.submitCaptainReplay(
                     context,
                     _controller,
                     match,
@@ -294,11 +318,13 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
               : null,
         );
       case TournamentDetailTab.playoffs:
+        final allowPlayoffResultEdits = !t.status.isFinished;
         return TournamentPlayoffsTab(
           tournament: t,
           controller: _controller,
           canManage: canManage,
-          onRecordResult: canManage
+          currentUserId: currentUserId,
+          onRecordResult: canManage && allowPlayoffResultEdits
               ? (match, gIdx) => TournamentActionDialogs.recordResult(
                     context,
                     _controller,
@@ -306,8 +332,16 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                     gIdx,
                   )
               : null,
-          onEditResult: canManage
+          onEditResult: canManage && allowPlayoffResultEdits
               ? (match, gIdx) => TournamentActionDialogs.editResult(
+                    context,
+                    _controller,
+                    match,
+                    gIdx,
+                  )
+              : null,
+          onCaptainUploadReplay: !canManage && allowPlayoffResultEdits
+              ? (match, gIdx) => TournamentActionDialogs.submitCaptainReplay(
                     context,
                     _controller,
                     match,

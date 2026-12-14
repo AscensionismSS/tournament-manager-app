@@ -90,31 +90,38 @@ class _StreamerTopStrip extends StatelessWidget {
                   : AppColors.textSecondary.withValues(alpha: 0.65),
             ),
           ),
-          const Spacer(),
-          if (rightTimeLabel != null) ...[
-            Icon(
-              Icons.schedule_rounded,
-              size: 12.5,
-              color: isLive
-                  ? AppColors.textSecondary.withValues(alpha: 0.85)
-                  : AppColors.textSecondary.withValues(alpha: 0.70),
-            ),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                rightTimeLabel,
-                style: TextStyle(
-                  fontSize: 11.0,
-                  fontWeight: FontWeight.w600,
-                  color: isLive
-                      ? AppColors.textSecondary.withValues(alpha: 0.85)
-                      : AppColors.textSecondary.withValues(alpha: 0.75),
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+          const SizedBox(width: 8),
+          if (rightTimeLabel != null)
+            Expanded(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Icon(
+                    Icons.schedule_rounded,
+                    size: 12.5,
+                    color: isLive
+                        ? AppColors.textSecondary.withValues(alpha: 0.85)
+                        : AppColors.textSecondary.withValues(alpha: 0.70),
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      rightTimeLabel,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                        fontSize: 11.0,
+                        fontWeight: FontWeight.w600,
+                        color: isLive
+                            ? AppColors.textSecondary.withValues(alpha: 0.85)
+                            : AppColors.textSecondary.withValues(alpha: 0.75),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
         ],
       ),
     );

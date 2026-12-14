@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../../core/theme/theme.dart';
+import '../../../../../core/utils/app_date_formatter.dart';
 import '../../models/tournament_wizard_state.dart';
 
 /// Passo 4 do Wizard: Resumo Geral e Confirmação de Criação.
@@ -145,6 +146,11 @@ class WizardStepReview extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     _buildItemRow('Modelo:', _formatName(state.formatType)),
+                    const SizedBox(height: 6),
+                    _buildItemRow(
+                      'Data de Início:',
+                      AppDateFormatter.formatDate(state.startDate),
+                    ),
                     const SizedBox(height: 6),
                     _buildItemRow('Playoffs:', _playoffName(state.playoffFormat)),
                     const SizedBox(height: 6),

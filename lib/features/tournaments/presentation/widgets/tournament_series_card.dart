@@ -22,8 +22,11 @@ class TournamentSeriesCard extends StatelessWidget {
   final bool isMobile;
   final void Function(MatchSeriesSummaryDto match)? onTap;
   final bool isAdmin;
+  final bool canCaptainUploadReplay;
   final void Function(MatchSeriesSummaryDto match, int gameIndex)? onRecordResult;
   final void Function(MatchSeriesSummaryDto match, int gameIndex)? onEditResult;
+  final void Function(MatchSeriesSummaryDto match, int gameIndex)?
+      onCaptainUploadReplay;
   final void Function(MatchSeriesSummaryDto match)? onAdminManage;
   final double? customCardWidth;
   final List<DraftTeamDto>? draftTeams;
@@ -40,8 +43,10 @@ class TournamentSeriesCard extends StatelessWidget {
     required this.isMobile,
     this.onTap,
     this.isAdmin = false,
+    this.canCaptainUploadReplay = false,
     this.onRecordResult,
     this.onEditResult,
+    this.onCaptainUploadReplay,
     this.onAdminManage,
     this.customCardWidth,
     this.draftTeams,
@@ -462,47 +467,79 @@ class TournamentSeriesCard extends StatelessWidget {
       final game = match.gameByNumber(i);
 
       if (game == null) {
-        rows.add(
-          RepaintBoundary(
-            child: SeriesGamePendingRow(
-              gameIndex: i,
-              isAdmin: isAdmin,
-              isSeriesCompleted: match.isCompleted,
-              isLocked: _effectiveResultSubmissionLocked,
-              onTap: !match.isCompleted && onRecordResult != null
-                  ? (idx) {
-                      if (_effectiveResultSubmissionLocked) {
-                        AppFeedback.showWarning(
-                          context,
-                          title: 'ENVIO DE RESULTADOS BLOQUEADO',
-                          message: _effectiveResultLockReason,
-                        );
-                        return;
+        if (isAdmin) {
+          rows.add(
+            RepaintBoundary(
+              child: SeriesGamePendingRow(
+                gameIndex: i,
+                isAdmin: true,
+                isSeriesCompleted: match.isCompleted,
+                isLocked: _effectiveResultSubmissionLocked,
+                onTap: !match.isCompleted && onRecordResult != null
+                    ? (idx) {
+                        if (_effectiveResultSubmissionLocked) {
+                          AppFeedback.showWarning(
+                            context,
+                            title: 'ENVIO DE RESULTADOS BLOQUEADO',
+                            message: _effectiveResultLockReason,
+                          );
+                          return;
+                        }
+                        // Regra de Chaveamento: ambas as equipes precisam estar definidas
+                        if (match.teamAId == null || match.teamBId == null) {
+                          AppFeedback.showWarning(
+                            context,
+                            message:
+                                'Ambas as equipes precisam estar definidas na série antes de registrar um resultado.',
+                          );
+                          return;
+                        }
+                        // Regra de Sequência Lógica: Game N exige Game N - 1
+                        if (idx > 1 && match.gameByNumber(idx - 1) == null) {
+                          AppFeedback.showWarning(
+                            context,
+                            message:
+                                'Não é possível registrar o Jogo #$idx antes de registrar o Jogo #${idx - 1}.',
+                          );
+                          return;
+                        }
+                        onRecordResult!(match, idx);
                       }
-                      // Regra de Chaveamento: ambas as equipes precisam estar definidas
-                      if (match.teamAId == null || match.teamBId == null) {
-                        AppFeedback.showWarning(
-                          context,
-                          message:
-                              'Ambas as equipes precisam estar definidas na série antes de registrar um resultado.',
-                        );
-                        return;
-                      }
-                      // Regra de Sequência Lógica: Game N exige Game N - 1
-                      if (idx > 1 && match.gameByNumber(idx - 1) == null) {
-                        AppFeedback.showWarning(
-                          context,
-                          message:
-                              'Não é possível registrar o Jogo #$idx antes de registrar o Jogo #${idx - 1}.',
-                        );
-                        return;
-                      }
-                      onRecordResult!(match, idx);
-                    }
-                  : null,
+                    : null,
+              ),
             ),
-          ),
-        );
+          );
+        } else {
+          final bool isPendingApprovalRow = match.hasPendingSubmission &&
+              !match.isCompleted &&
+              !match.isCanceled &&
+              i == match.games.length + 1;
+          final bool isNextPendingForCaptain = !match.hasPendingSubmission &&
+              canCaptainUploadReplay &&
+              onCaptainUploadReplay != null &&
+              !match.isCompleted &&
+              !match.isCanceled &&
+              !_effectiveResultSubmissionLocked &&
+              match.teamAId != null &&
+              match.teamBId != null &&
+              i == match.games.length + 1;
+
+          rows.add(
+            RepaintBoundary(
+              child: SeriesGamePendingRow(
+                gameIndex: i,
+                isAdmin: false,
+                canUploadReplay: isNextPendingForCaptain,
+                isPendingAdminApproval: isPendingApprovalRow,
+                isSeriesCompleted: match.isCompleted,
+                isLocked: _effectiveResultSubmissionLocked,
+                onTap: isNextPendingForCaptain
+                    ? (idx) => onCaptainUploadReplay!(match, idx)
+                    : null,
+              ),
+            ),
+          );
+        }
       } else {
         rows.add(
           RepaintBoundary(
@@ -514,7 +551,7 @@ class TournamentSeriesCard extends StatelessWidget {
               pickSize: pickSize,
               banSize: banSize,
               isAdmin: isAdmin,
-              onEditResult: onEditResult != null
+              onEditResult: isAdmin && onEditResult != null
                   ? (idx) {
                       if (_effectiveResultSubmissionLocked) {
                         AppFeedback.showWarning(

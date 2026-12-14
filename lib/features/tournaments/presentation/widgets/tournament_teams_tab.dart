@@ -55,21 +55,22 @@ class TournamentTeamsTab extends StatelessWidget {
             final hasTeam = index < registered.length;
             final teamDto = hasTeam ? registered[index] : null;
 
-            // Busca os dados do elenco real sincronizados da sessão de draft
+            // Busca os dados do elenco real: prioriza draftSnapshot (ao vivo/admin)
+            // e usa tournament.teams (público pós-draft via SYNC-20261208-03) como fonte canônica.
             DraftTeamDto? draftTeam;
-            if (teamDto != null && draftSnapshot != null) {
-              draftTeam = draftSnapshot!.teams.firstWhere(
-                (t) =>
-                    t.id == teamDto.id ||
-                    t.name.toLowerCase() == teamDto.name.toLowerCase(),
-                orElse: () => index < draftSnapshot!.teams.length
-                    ? draftSnapshot!.teams[index]
-                    : draftSnapshot!.teams.first,
-              );
-              if (draftTeam.id != teamDto.id &&
-                  draftTeam.name.toLowerCase() != teamDto.name.toLowerCase()) {
-                draftTeam = null;
+            if (teamDto != null &&
+                draftSnapshot != null &&
+                draftSnapshot!.teams.isNotEmpty) {
+              for (final t in draftSnapshot!.teams) {
+                if (t.id == teamDto.id ||
+                    t.name.toLowerCase() == teamDto.name.toLowerCase()) {
+                  draftTeam = t;
+                  break;
+                }
               }
+            }
+            if (draftTeam == null && teamDto != null && teamDto.hasRoster) {
+              draftTeam = teamDto.toDraftTeamDto(pickOrder: index);
             }
 
             final teamName = teamDto?.name ?? 'Vaga #${index + 1} Disponível';

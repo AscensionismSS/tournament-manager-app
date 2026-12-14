@@ -373,6 +373,39 @@ class TournamentActionDialogs {
     }
   }
 
+  /// Finalizar campeonato manualmente após a Grande Final (Admin)
+  static Future<void> completeTournament(
+    BuildContext context,
+    TournamentDetailsController controller,
+    TournamentDto tournament,
+  ) async {
+    final championLabel = tournament.hasChampion
+        ? ' Campeão atual: ${tournament.championName}.'
+        : '';
+    final confirm = await AppConfirmDialog.show(
+      context,
+      title: 'FINALIZAR TORNEIO',
+      message:
+          'Deseja encerrar oficialmente o campeonato "${tournament.name}"?$championLabel O status passará para Concluído e a data de término será registrada.',
+      confirmLabel: 'FINALIZAR TORNEIO',
+      cancelLabel: 'CANCELAR',
+      icon: Icons.verified_rounded,
+    );
+
+    if (confirm && context.mounted) {
+      final error = await controller.completeTournament();
+      if (!context.mounted) return;
+      if (error == null) {
+        AppFeedback.showSuccess(
+          context,
+          message: 'Campeonato finalizado oficialmente com sucesso!',
+        );
+      } else {
+        AppFeedback.showError(context, message: error);
+      }
+    }
+  }
+
   /// Redirecionar para a sala de draft
   static Future<void> openDraftRoom(
     BuildContext context,
@@ -496,6 +529,14 @@ class TournamentActionDialogs {
           context,
           message:
               'Não é possível registrar resultados em um campeonato que ainda não foi iniciado.',
+        );
+        return;
+      }
+      if (t.status == TournamentStatus.completed) {
+        AppFeedback.showWarning(
+          context,
+          message:
+              'Este campeonato já foi finalizado e não permite registrar ou alterar resultados.',
         );
         return;
       }
@@ -642,6 +683,14 @@ class TournamentActionDialogs {
         );
         return;
       }
+      if (t.status == TournamentStatus.completed) {
+        AppFeedback.showWarning(
+          context,
+          message:
+              'Este campeonato já foi finalizado e não permite registrar ou alterar resultados.',
+        );
+        return;
+      }
       if (t.status == TournamentStatus.canceled) {
         AppFeedback.showWarning(
           context,
@@ -773,6 +822,144 @@ class TournamentActionDialogs {
             AppFeedback.showError(context, message: error);
           }
           break;
+      }
+    } finally {
+      matchesController.dispose();
+    }
+  }
+
+  /// Fluxo exclusivo de envio de Replay (.dem) para Capitão no próximo mapa pendente
+  static Future<void> submitCaptainReplay(
+    BuildContext context,
+    TournamentDetailsController controller,
+    MatchSeriesSummaryDto match,
+    int gameIndex,
+  ) async {
+    final t = controller.tournament;
+    final bool isGlobalLocked =
+        SystemSecurityService.instance.isResultSubmissionLocked;
+    final bool isTournamentLocked = t?.isResultSubmissionLocked == true;
+    if (isGlobalLocked || isTournamentLocked) {
+      final msg = isGlobalLocked
+          ? ((SystemSecurityService.instance.message != null &&
+                  SystemSecurityService.instance.message!.trim().isNotEmpty)
+              ? SystemSecurityService.instance.message!.trim()
+              : 'O envio e alteração de resultados de partidas está temporariamente bloqueado pela administração do sistema.')
+          : t!.resultLockReasonLabel;
+      AppFeedback.showWarning(
+        context,
+        title: 'ENVIO DE RESULTADOS BLOQUEADO',
+        message: msg,
+      );
+      return;
+    }
+
+    if (t == null) return;
+
+    if (t.status == TournamentStatus.completed ||
+        t.status == TournamentStatus.canceled ||
+        t.status == TournamentStatus.registrationOpen) {
+      AppFeedback.showWarning(
+        context,
+        message:
+            'Este campeonato não está aceitando envio de resultados no momento.',
+      );
+      return;
+    }
+
+    if (t.status == TournamentStatus.playoffs && match.isGroupStageMatch) {
+      AppFeedback.showWarning(
+        context,
+        message:
+            'Não é possível enviar resultados da Fase de Grupos após o início dos Playoffs.',
+      );
+      return;
+    }
+
+    if (match.hasPendingSubmission) {
+      AppFeedback.showWarning(
+        context,
+        title: 'AGUARDANDO APROVAÇÃO',
+        message:
+            'Já existe um replay enviado para esta partida aguardando aprovação do Admin.',
+      );
+      return;
+    }
+
+    if (match.isCompleted ||
+        match.isCanceled ||
+        match.teamAId == null ||
+        match.teamBId == null ||
+        gameIndex != match.games.length + 1) {
+      AppFeedback.showWarning(
+        context,
+        message:
+            'Apenas o próximo mapa pendente de uma série ativa pode receber replay.',
+      );
+      return;
+    }
+
+    final payload = await GameSubmitResultDialog.show(
+      context,
+      series: match,
+      gameNumber: gameIndex,
+      replayOnly: true,
+      tournamentTeams: t.teams,
+    );
+    if (payload == null ||
+        payload.mode != GameSubmitResultMode.replay ||
+        !context.mounted) {
+      return;
+    }
+
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['dem'],
+      withData: true,
+    );
+    if (picked == null || picked.files.isEmpty || !context.mounted) return;
+
+    final file = picked.files.first;
+    if (file.bytes == null) {
+      AppFeedback.showError(
+        context,
+        message: 'Arquivo inválido ou vazio.',
+      );
+      return;
+    }
+
+    final matchesController = MatchesController();
+    try {
+      AppFeedback.showInfo(
+        context,
+        message: 'Enviando e processando replay (${file.name})...',
+      );
+      final error = await matchesController.uploadReplay(
+        matchId: match.id,
+        fileBytes: file.bytes!,
+        fileName: file.name,
+      );
+      if (!context.mounted) return;
+      if (error == null) {
+        final uploadResult = matchesController.lastUploadResult;
+        if (uploadResult?.isPendingApproval == true) {
+          final customMessage = uploadResult!.message.trim();
+          AppFeedback.showSuccess(
+            context,
+            title: 'ENVIADO PARA APROVAÇÃO',
+            message: customMessage.isNotEmpty
+                ? customMessage
+                : 'Replay validado e enviado para aprovação da administração.',
+          );
+        } else {
+          AppFeedback.showSuccess(
+            context,
+            message: 'Replay processado com sucesso pelo parser oficial!',
+          );
+        }
+        await controller.fetchTournament(silent: true);
+      } else {
+        AppFeedback.showError(context, message: error);
       }
     } finally {
       matchesController.dispose();

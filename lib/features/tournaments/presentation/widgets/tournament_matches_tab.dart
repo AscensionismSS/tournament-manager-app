@@ -17,8 +17,11 @@ class TournamentMatchesTab extends StatefulWidget {
   final List<MatchSeriesSummaryDto> matches;
   final void Function(MatchSeriesSummaryDto match)? onMatchTap;
   final bool isAdmin;
+  final String? currentUserId;
   final void Function(MatchSeriesSummaryDto match, int gameIndex)? onRecordResult;
   final void Function(MatchSeriesSummaryDto match, int gameIndex)? onEditResult;
+  final void Function(MatchSeriesSummaryDto match, int gameIndex)?
+      onCaptainUploadReplay;
   final void Function(MatchSeriesSummaryDto match)? onAdminManage;
   final List<DraftTeamDto>? draftTeams;
 
@@ -28,8 +31,10 @@ class TournamentMatchesTab extends StatefulWidget {
     required this.matches,
     this.onMatchTap,
     this.isAdmin = false,
+    this.currentUserId,
     this.onRecordResult,
     this.onEditResult,
+    this.onCaptainUploadReplay,
     this.onAdminManage,
     this.draftTeams,
   });
@@ -254,8 +259,10 @@ class _TournamentMatchesTabState extends State<TournamentMatchesTab> {
               byeTeams: section.byeTeams,
               onMatchTap: widget.onMatchTap,
               isAdmin: widget.isAdmin,
+              currentUserId: widget.currentUserId,
               onRecordResult: widget.onRecordResult,
               onEditResult: widget.onEditResult,
+              onCaptainUploadReplay: widget.onCaptainUploadReplay,
               onAdminManage: widget.onAdminManage,
               draftTeams: widget.draftTeams,
             ),

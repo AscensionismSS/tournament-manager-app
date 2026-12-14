@@ -4,6 +4,7 @@ import '../../../core/navigation/app_mode.dart';
 import '../../../core/shared_widgets/shared_widgets.dart';
 import '../../../core/storage/token_storage.dart';
 import '../../../core/theme/theme.dart';
+import '../../admin/pending_results/controllers/admin_pending_results_controller.dart';
 import '../../auth/models/login_response.dart';
 import '../../pro_matches/controllers/pro_matches_controller.dart';
 import '../../tsurus_live/controllers/tsurus_live_controller.dart';
@@ -14,18 +15,22 @@ class SidebarNavItem {
   final String label;
   final IconData icon;
   final String routePath;
+  final List<SidebarNavItem> children;
 
   const SidebarNavItem({
     required this.label,
     required this.icon,
     required this.routePath,
+    this.children = const [],
   });
+
+  bool get hasChildren => children.isNotEmpty;
 }
 
 /// Menu Lateral (Sidebar Oficial Tsurus Plus+).
 /// Renderiza a navegação da plataforma com suporte a alternância dinâmica
 /// entre Modo Jogador e Painel Admin para administradores autorizados.
-class DesktopSidebar extends StatelessWidget {
+class DesktopSidebar extends StatefulWidget {
   final String currentRoute;
   final VoidCallback? onNavigate;
 
@@ -81,11 +86,39 @@ class DesktopSidebar extends StatelessWidget {
       routePath: '/admin/members',
     ),
     SidebarNavItem(
-      label: 'Criador de Torneios',
-      icon: Icons.add_circle_outline_rounded,
+      label: 'Torneios',
+      icon: Icons.emoji_events_rounded,
       routePath: '/admin/tournaments',
+      children: [
+        SidebarNavItem(
+          label: 'Criar Torneio',
+          icon: Icons.add_circle_outline_rounded,
+          routePath: '/admin/tournaments',
+        ),
+        SidebarNavItem(
+          label: 'Pendências de Resultado',
+          icon: Icons.fact_check_rounded,
+          routePath: '/admin/tournaments/pending-results',
+        ),
+      ],
     ),
   ];
+
+  @override
+  State<DesktopSidebar> createState() => _DesktopSidebarState();
+}
+
+class _DesktopSidebarState extends State<DesktopSidebar> {
+  bool _isTournamentsExpanded = true;
+
+  @override
+  void didUpdateWidget(covariant DesktopSidebar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.currentRoute.startsWith('/admin/tournaments') &&
+        !_isTournamentsExpanded) {
+      _isTournamentsExpanded = true;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,7 +131,9 @@ class DesktopSidebar extends StatelessWidget {
           valueListenable: AppModeState.currentMode,
           builder: (context, activeMode, _) {
             final isAdminView = canManage && activeMode == AppMode.admin;
-            final activeItems = isAdminView ? adminNavItems : playerNavItems;
+            final activeItems = isAdminView
+                ? DesktopSidebar.adminNavItems
+                : DesktopSidebar.playerNavItems;
 
             return Container(
               width: 270,
@@ -130,9 +165,12 @@ class DesktopSidebar extends StatelessWidget {
                       children: [
                         if (!isAdminView) _buildSectionLabel('COMUNIDADE TSURUS'),
                         ...activeItems.map((item) {
-                          final isSelected = currentRoute == item.routePath ||
+                          if (item.hasChildren) {
+                            return _buildExpandableNavGroup(context, item);
+                          }
+                          final isSelected = widget.currentRoute == item.routePath ||
                               (item.routePath != '/' &&
-                                  currentRoute.startsWith(item.routePath));
+                                  widget.currentRoute.startsWith(item.routePath));
 
                           return _buildNavItem(context, item, isSelected);
                         }),
@@ -150,9 +188,9 @@ class DesktopSidebar extends StatelessWidget {
                             ),
                           ),
                           _buildSectionLabel('MUNDO DOTA 2'),
-                          ...externalPlayerNavItems.map((item) {
-                            final isSelected = currentRoute == item.routePath ||
-                                currentRoute.startsWith(item.routePath);
+                          ...DesktopSidebar.externalPlayerNavItems.map((item) {
+                            final isSelected = widget.currentRoute == item.routePath ||
+                                widget.currentRoute.startsWith(item.routePath);
 
                             return _buildNavItem(context, item, isSelected);
                           }),
@@ -299,11 +337,144 @@ class DesktopSidebar extends StatelessWidget {
     );
   }
 
-  Widget _buildNavItem(BuildContext context, SidebarNavItem item, bool isSelected) {
+  Widget _buildExpandableNavGroup(BuildContext context, SidebarNavItem group) {
+    final bool hasSelectedChild =
+        widget.currentRoute.startsWith(group.routePath);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () {
+              setState(() {
+                _isTournamentsExpanded = !_isTournamentsExpanded;
+              });
+            },
+            borderRadius: BorderRadius.circular(8),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              margin: const EdgeInsets.symmetric(vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: hasSelectedChild && !_isTournamentsExpanded
+                    ? AppColors.primary.withValues(alpha: 0.16)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: hasSelectedChild && !_isTournamentsExpanded
+                      ? AppColors.primaryNeon.withValues(alpha: 0.65)
+                      : Colors.transparent,
+                  width: 1,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    group.icon,
+                    size: 20,
+                    color: hasSelectedChild
+                        ? AppColors.primaryNeon
+                        : AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      group.label,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight:
+                            hasSelectedChild ? FontWeight.w700 : FontWeight.w500,
+                        color: hasSelectedChild
+                            ? Colors.white
+                            : AppColors.textSecondary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (!_isTournamentsExpanded)
+                    _buildPendingCountBadge(),
+                  const SizedBox(width: 4),
+                  Icon(
+                    _isTournamentsExpanded
+                        ? Icons.expand_more_rounded
+                        : Icons.chevron_right_rounded,
+                    size: 18,
+                    color: AppColors.textSecondary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (_isTournamentsExpanded)
+          Padding(
+            padding: const EdgeInsets.only(left: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: group.children.map((child) {
+                final bool isChildSelected =
+                    child.routePath == '/admin/tournaments'
+                        ? widget.currentRoute == '/admin/tournaments'
+                        : widget.currentRoute == child.routePath ||
+                            widget.currentRoute
+                                .startsWith('${child.routePath}/');
+
+                return _buildNavItem(
+                  context,
+                  child,
+                  isChildSelected,
+                  isSubItem: true,
+                );
+              }).toList(),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildPendingCountBadge() {
+    return ValueListenableBuilder<int>(
+      valueListenable: AdminPendingResultsController.pendingCountNotifier,
+      builder: (context, count, _) {
+        if (count <= 0) return const SizedBox.shrink();
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          margin: const EdgeInsets.only(left: 6),
+          decoration: BoxDecoration(
+            color: AppColors.dotaGold,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            count > 99 ? '99+' : count.toString(),
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              color: Colors.black,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildNavItem(
+    BuildContext context,
+    SidebarNavItem item,
+    bool isSelected, {
+    bool isSubItem = false,
+  }) {
     final content = AnimatedContainer(
       duration: const Duration(milliseconds: 150),
       margin: const EdgeInsets.symmetric(vertical: 3),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: EdgeInsets.symmetric(
+        horizontal: isSubItem ? 12 : 14,
+        vertical: isSubItem ? 10 : 12,
+      ),
       decoration: BoxDecoration(
         color: isSelected
             ? AppColors.primary.withValues(alpha: 0.16)
@@ -320,15 +491,15 @@ class DesktopSidebar extends StatelessWidget {
         children: [
           Icon(
             item.icon,
-            size: 20,
+            size: isSubItem ? 18 : 20,
             color: isSelected ? AppColors.primaryNeon : AppColors.textSecondary,
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
               item.label,
               style: TextStyle(
-                fontSize: 13.5,
+                fontSize: isSubItem ? 13 : 13.5,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 color: isSelected ? Colors.white : AppColors.textSecondary,
               ),
@@ -336,6 +507,8 @@ class DesktopSidebar extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          if (item.routePath == '/admin/tournaments/pending-results')
+            _buildPendingCountBadge(),
           if (item.routePath == '/live')
             ValueListenableBuilder<int>(
               valueListenable: TsurusLiveController.liveCountNotifier,
@@ -398,8 +571,8 @@ class DesktopSidebar extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: () {
-          onNavigate?.call();
-          if (currentRoute != item.routePath) {
+          widget.onNavigate?.call();
+          if (widget.currentRoute != item.routePath) {
             context.go(item.routePath);
           }
         },
@@ -423,8 +596,8 @@ class DesktopSidebar extends StatelessWidget {
           Expanded(
             child: InkWell(
               onTap: () {
-                onNavigate?.call();
-                if (currentRoute != '/profile') {
+                widget.onNavigate?.call();
+                if (widget.currentRoute != '/profile') {
                   context.go('/profile');
                 }
               },

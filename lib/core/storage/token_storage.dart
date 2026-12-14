@@ -22,36 +22,81 @@ class TokenStorage {
   );
 
   static const String _keyToken = 'auth_jwt_token';
+  static const String _keyRefreshToken = 'auth_refresh_token';
   static const String _keyUserProfile = 'auth_user_profile';
 
-  /// Cache em memória do token JWT ativo para acesso síncrono ultra-rápido e zero race condition
+  /// Cache em memória do token JWT ativo e do refresh token para acesso síncrono e zero race condition
   static String? _inMemoryToken;
+  static String? _inMemoryRefreshToken;
   static bool _isTokenHydrated = false;
+  static bool _isRefreshTokenHydrated = false;
   static bool _isProfileHydrated = false;
   static Future<LoginResponse?>? _pendingProfileHydration;
   static Future<String?>? _pendingTokenHydration;
+  static Future<String?>? _pendingRefreshTokenHydration;
 
   /// Notificador reativo do perfil atual em memória para sincronização instantânea de UI
   static final ValueNotifier<LoginResponse?> profileNotifier = ValueNotifier<LoginResponse?>(null);
 
-  /// Salva a sessão completa de autenticação (Token isolado do JSON de perfil por segurança)
+  /// Salva a sessão completa de autenticação (Tokens isolados do JSON de perfil por segurança)
   static Future<void> saveSession(LoginResponse response) async {
     _inMemoryToken = response.token;
+    _inMemoryRefreshToken =
+        (response.refreshToken != null && response.refreshToken!.isNotEmpty)
+            ? response.refreshToken
+            : null;
     _isTokenHydrated = true;
+    _isRefreshTokenHydrated = true;
     _isProfileHydrated = true;
-    final sanitizedProfile = response.copyWith(token: '');
+    final sanitizedProfile = response.copyWith(token: '', refreshToken: '');
     profileNotifier.value = sanitizedProfile;
 
-    if (response.token.isNotEmpty) {
-      await _storage.write(key: _keyToken, value: response.token);
+    try {
+      if (response.token.isNotEmpty) {
+        await _storage.write(key: _keyToken, value: response.token);
+      }
+
+      if (_inMemoryRefreshToken != null) {
+        await _storage.write(
+          key: _keyRefreshToken,
+          value: _inMemoryRefreshToken!,
+        );
+      } else {
+        await _storage.delete(key: _keyRefreshToken);
+      }
+
+      final profileJson = sanitizedProfile.toJson()
+        ..remove('token')
+        ..remove('refreshToken');
+
+      await _storage.write(
+        key: _keyUserProfile,
+        value: jsonEncode(profileJson),
+      );
+    } catch (_) {}
+  }
+
+  /// Seed em memória exclusivamente para testes unitários sem canal nativo de FlutterSecureStorage.
+  @visibleForTesting
+  static void seedSessionForTest(LoginResponse? response) {
+    if (response == null) {
+      _inMemoryToken = null;
+      _inMemoryRefreshToken = null;
+      _isTokenHydrated = true;
+      _isRefreshTokenHydrated = true;
+      _isProfileHydrated = true;
+      profileNotifier.value = null;
+      return;
     }
-
-    final profileJson = sanitizedProfile.toJson()..remove('token');
-
-    await _storage.write(
-      key: _keyUserProfile,
-      value: jsonEncode(profileJson),
-    );
+    _inMemoryToken = response.token;
+    _inMemoryRefreshToken =
+        (response.refreshToken != null && response.refreshToken!.isNotEmpty)
+            ? response.refreshToken
+            : null;
+    _isTokenHydrated = true;
+    _isRefreshTokenHydrated = true;
+    _isProfileHydrated = true;
+    profileNotifier.value = response.copyWith(token: '', refreshToken: '');
   }
 
   /// Atualiza os dados do perfil preservando o token JWT ativo e bloqueando sobrescrita de credenciais
@@ -68,6 +113,10 @@ class TokenStorage {
 
     // Impede que eventos externos sobrescrevam tokens de sessão ou escalem privilégios na UI
     rawData.remove('token');
+    rawData.remove('refreshToken');
+    rawData.remove('RefreshToken');
+    rawData.remove('refreshTokenExpiresAtUtc');
+    rawData.remove('RefreshTokenExpiresAtUtc');
     if (!allowPrivilegeFields) {
       rawData.remove('role');
       rawData.remove('Role');
@@ -106,9 +155,12 @@ class TokenStorage {
       ...currentProfile?.toJson() ?? {},
       ...rawData,
       'token': '',
+      'refreshToken': '',
     });
 
-    final profileJson = updated.toJson()..remove('token');
+    final profileJson = updated.toJson()
+      ..remove('token')
+      ..remove('refreshToken');
 
     await _storage.write(
       key: _keyUserProfile,
@@ -137,12 +189,33 @@ class TokenStorage {
     return DateTime.now().toUtc().isAfter(expiresAt.toUtc());
   }
 
-  /// Recupera o token JWT de acesso armazenado (com validação de expiração local e cache O(1) em RAM)
+  /// Verifica se o Refresh Token carregado possui data de expiração vencida localmente
+  static bool _isRefreshExpired(LoginResponse? profile) {
+    final expiresAt = profile?.refreshTokenExpiresAtUtc;
+    if (expiresAt == null) return false;
+    return DateTime.now().toUtc().isAfter(expiresAt.toUtc());
+  }
+
+  /// Indica se o Access Token atual já expirou ou está prestes a expirar dentro da janela [buffer].
+  static Future<bool> isAccessTokenExpiringSoon({
+    Duration buffer = const Duration(seconds: 90),
+  }) async {
+    final profile = await getUserProfile();
+    final expiresAt = profile?.expiresAtUtc;
+    if (expiresAt == null) return false;
+    return DateTime.now().toUtc().isAfter(expiresAt.toUtc().subtract(buffer));
+  }
+
+  /// Recupera o token JWT de acesso armazenado (com cache O(1) em RAM).
+  /// Se o Access Token estiver expirado e não houver Refresh Token válido, limpa a sessão.
   static Future<String?> getToken() async {
     final profile = await getUserProfile();
     if (_isExpired(profile)) {
-      await clear();
-      return null;
+      final refreshToken = await getRefreshToken();
+      if (refreshToken == null || refreshToken.isEmpty) {
+        await clear();
+        return null;
+      }
     }
 
     if (_inMemoryToken != null && _inMemoryToken!.isNotEmpty) {
@@ -153,6 +226,38 @@ class TokenStorage {
     }
 
     return _pendingTokenHydration ??= _hydrateTokenFromStorage();
+  }
+
+  /// Recupera o Refresh Token opaco armazenado (retorna null se expirado localmente).
+  static Future<String?> getRefreshToken() async {
+    final profile = await getUserProfile();
+    if (_isRefreshExpired(profile)) {
+      return null;
+    }
+
+    if (_inMemoryRefreshToken != null && _inMemoryRefreshToken!.isNotEmpty) {
+      return _inMemoryRefreshToken;
+    }
+    if (_isRefreshTokenHydrated) {
+      return null;
+    }
+
+    return _pendingRefreshTokenHydration ??= _hydrateRefreshTokenFromStorage();
+  }
+
+  static Future<String?> _hydrateRefreshTokenFromStorage() async {
+    try {
+      final refreshToken = await _storage.read(key: _keyRefreshToken);
+      if (refreshToken != null && refreshToken.isNotEmpty) {
+        _inMemoryRefreshToken = refreshToken;
+      }
+      _isRefreshTokenHydrated = true;
+      return _inMemoryRefreshToken;
+    } catch (_) {
+      return _inMemoryRefreshToken;
+    } finally {
+      _pendingRefreshTokenHydration = null;
+    }
   }
 
   static Future<String?> _hydrateTokenFromStorage() async {
@@ -209,12 +314,15 @@ class TokenStorage {
   /// Remove todos os tokens, dados de sessão e caches de navegação (Logout seguro)
   static Future<void> clear() async {
     _inMemoryToken = null;
+    _inMemoryRefreshToken = null;
     _isTokenHydrated = true;
+    _isRefreshTokenHydrated = true;
     _isProfileHydrated = true;
     profileNotifier.value = null;
     AppModeState.reset();
     try {
       await _storage.delete(key: _keyToken);
+      await _storage.delete(key: _keyRefreshToken);
       await _storage.delete(key: _keyUserProfile);
     } catch (_) {}
   }

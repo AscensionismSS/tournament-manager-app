@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../../core/network/api_client.dart';
 import '../../../../../core/shared_widgets/shared_widgets.dart';
 import '../../../../../core/theme/theme.dart';
+import '../../../../../core/utils/app_date_formatter.dart';
 import '../../controllers/admin_tournaments_controller.dart';
 import '../../models/tournament_options_dto.dart';
 import '../../models/tournament_wizard_state.dart';
@@ -19,6 +20,7 @@ class WizardStepTeams extends StatefulWidget {
   final TournamentWizardState state;
   final TournamentConfigurationOptionsDto? options;
   final ValueChanged<int> onTeamCountChanged;
+  final ValueChanged<DateTime> onStartDateChanged;
   final VoidCallback onBannerChanged;
 
   const WizardStepTeams({
@@ -28,6 +30,7 @@ class WizardStepTeams extends StatefulWidget {
     required this.state,
     required this.options,
     required this.onTeamCountChanged,
+    required this.onStartDateChanged,
     required this.onBannerChanged,
   });
 
@@ -39,6 +42,30 @@ class WizardStepTeams extends StatefulWidget {
 
 class _WizardStepTeamsState extends State<WizardStepTeams> {
   bool _isUploadingBanner = false;
+  late final TextEditingController _startDateController;
+
+  @override
+  void initState() {
+    super.initState();
+    _startDateController = TextEditingController(
+      text: AppDateFormatter.formatDate(widget.state.startDate),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant WizardStepTeams oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final formatted = AppDateFormatter.formatDate(widget.state.startDate);
+    if (_startDateController.text != formatted) {
+      _startDateController.text = formatted;
+    }
+  }
+
+  @override
+  void dispose() {
+    _startDateController.dispose();
+    super.dispose();
+  }
 
   Future<void> _pickBanner(BuildContext context) async {
     try {
@@ -123,6 +150,41 @@ class _WizardStepTeamsState extends State<WizardStepTeams> {
     widget.onBannerChanged();
   }
 
+  Future<void> _pickStartDate(BuildContext context) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final initial = widget.state.startDate.isBefore(today)
+        ? today
+        : widget.state.startDate;
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: today,
+      lastDate: DateTime(now.year + 5, 12, 31),
+      helpText: 'SELECIONAR DATA DE INÍCIO',
+      cancelText: 'CANCELAR',
+      confirmText: 'CONFIRMAR',
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: AppColors.dotaGold,
+              onPrimary: Colors.black,
+              surface: AppColors.surface,
+              onSurface: AppColors.textPrimary,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      widget.onStartDateChanged(picked);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final supportedCounts = widget.options?.supportedTeamCounts ?? WizardStepTeams.defaultCounts;
@@ -144,15 +206,51 @@ class _WizardStepTeamsState extends State<WizardStepTeams> {
       children: [
         const SizedBox(height: 4),
 
-        // 1. Campo Nome do Torneio
-        AppInput(
-          controller: widget.nameController,
-          labelText: 'Nome do Campeonato *',
-          hintText: 'Digite aqui o título oficial (Ex: Tsurus Cup Season 1)',
-          prefixIcon: Icons.emoji_events_rounded,
-          prefixIconColor: AppColors.dotaGold,
+        // 1. Campo Nome do Torneio + Seletor de Data de Início
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final isCompact = constraints.maxWidth < 520;
+            final nameField = AppInput(
+              controller: widget.nameController,
+              labelText: 'Nome do Campeonato *',
+              hintText: 'Digite aqui o título oficial (Ex: Tsurus Cup Season 1)',
+              prefixIcon: Icons.emoji_events_rounded,
+              prefixIconColor: AppColors.dotaGold,
+            );
+            final dateField = MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: AppInput(
+                controller: _startDateController,
+                readOnly: true,
+                onTap: () => _pickStartDate(context),
+                labelText: 'Data de Início *',
+                prefixIcon: Icons.calendar_today_rounded,
+                prefixIconColor: AppColors.dotaGold,
+              ),
+            );
+
+            if (isCompact) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  nameField,
+                  const SizedBox(height: 12),
+                  dateField,
+                ],
+              );
+            }
+
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 7, child: nameField),
+                const SizedBox(width: 12),
+                Expanded(flex: 4, child: dateField),
+              ],
+            );
+          },
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 14),
 
         // 2. Moldura do Banner da Competição (Subwidget SRP)
         WizardBannerFrame(
@@ -162,7 +260,7 @@ class _WizardStepTeamsState extends State<WizardStepTeams> {
           onPickBanner: () => _pickBanner(context),
           onRestoreDefault: _restoreDefaultBanner,
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 14),
 
         // 3. Seletor de Equipes (Subwidget SRP)
         WizardTeamCountSelector(
@@ -170,7 +268,7 @@ class _WizardStepTeamsState extends State<WizardStepTeams> {
           selectedCount: widget.state.teamCount,
           onTeamCountChanged: widget.onTeamCountChanged,
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 14),
 
         // 4. Painel Informativo de Formatos Suportados (Subwidget SRP)
         WizardFormatSupportPanel(

@@ -10,6 +10,7 @@ import '../../../core/services/system_security_service.dart';
 import '../../../core/shared_widgets/shared_widgets.dart';
 import '../../../core/storage/token_storage.dart';
 import '../../../core/theme/theme.dart';
+import '../../admin/pending_results/controllers/admin_pending_results_controller.dart';
 import '../../auth/controllers/user_profile_controller.dart';
 import '../../auth/presentation/steam_config_dialog.dart';
 import '../../pro_matches/controllers/pro_matches_controller.dart';
@@ -54,6 +55,9 @@ class _MainShellState extends State<MainShell> {
           TournamentEventsService.instance.events.listen(_onTournamentEvent);
       SignalRService.instance.connect();
       SystemSecurityService.instance.init();
+      if (TokenStorage.profileNotifier.value?.canManageTournaments == true) {
+        AdminPendingResultsController.syncPendingCount();
+      }
     });
   }
 
@@ -129,7 +133,10 @@ class _MainShellState extends State<MainShell> {
 
   String _resolveTitle(String route) {
     if (route == '/admin/invites') return 'Convites de Acesso';
-    if (route == '/admin/tournaments') return 'Criador de Torneios';
+    if (route == '/admin/tournaments/pending-results') {
+      return 'Torneios • Pendências de Resultado';
+    }
+    if (route == '/admin/tournaments') return 'Torneios • Criar Torneio';
     if (route == '/admin/members') return 'Gestão de Membros & Permissões';
     if (route == '/admin/settings') return 'Configurações do Sistema';
     if (route == '/tournaments') return 'Torneios';

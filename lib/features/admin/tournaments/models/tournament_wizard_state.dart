@@ -12,6 +12,7 @@ class TournamentWizardState {
   String playoffSeriesFormat; // 'Bo1' | 'Bo3' | 'Bo5'
   String grandFinalSeriesFormat; // 'Bo1' | 'Bo3' | 'Bo5'
   bool enableDraftMode;
+  DateTime startDate;
 
   // Banner da Competição
   Uint8List? bannerBytes;
@@ -28,10 +29,18 @@ class TournamentWizardState {
     this.playoffSeriesFormat = 'Bo3',
     this.grandFinalSeriesFormat = 'Bo5',
     this.enableDraftMode = true,
+    DateTime? startDate,
     this.bannerBytes,
     this.bannerFileName,
     this.bannerUrl,
-  });
+  }) : startDate = _normalizeDate(startDate ?? DateTime.now());
+
+  static DateTime _normalizeDate(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
+
+  /// Data de início em UTC (12:00 UTC evita retrocesso de dia por fuso horário).
+  DateTime get startDateUtc =>
+      DateTime.utc(startDate.year, startDate.month, startDate.day, 12);
 
   /// Ajusta valores automaticamente caso a nova configuração de opções torne algum dado inválido
   void reconcileWithOptions(TournamentConfigurationOptionsDto? options) {

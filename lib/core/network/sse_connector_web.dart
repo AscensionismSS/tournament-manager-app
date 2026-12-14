@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
-import '../storage/token_storage.dart';
+import 'auth_session_manager.dart';
 
 @JS('EventSource')
 extension type _JSEventSource._(JSObject _) implements JSObject {
@@ -67,12 +67,14 @@ void _unregisterEventSource(_JSEventSource es) {
 Stream<String> connectSseStream(String url) {
   late StreamController<String> controller;
   _JSEventSource? eventSource;
+  Timer? reconnectTimer;
   bool isActive = true;
   int consecutiveErrors = 0;
+  int refreshReconnectAttempts = 0;
   const int maxConsecutiveErrors = 3;
+  const int maxRefreshReconnectAttempts = 3;
 
-  void stop() {
-    isActive = false;
+  void closeCurrentEventSource() {
     final es = eventSource;
     eventSource = null;
     if (es != null) {
@@ -84,22 +86,59 @@ Stream<String> connectSseStream(String url) {
       } catch (_) {}
       _unregisterEventSource(es);
     }
+  }
+
+  void stop() {
+    isActive = false;
+    reconnectTimer?.cancel();
+    reconnectTimer = null;
+    closeCurrentEventSource();
     if (!controller.isClosed) {
       unawaited(controller.close());
     }
   }
 
-  Future<void> start() async {
+  late Future<void> Function() start;
+
+  Future<void> recoverWithFreshToken() async {
+    if (!isActive || controller.isClosed) return;
+    if (refreshReconnectAttempts >= maxRefreshReconnectAttempts) {
+      stop();
+      return;
+    }
+    refreshReconnectAttempts++;
+    closeCurrentEventSource();
+
+    final refreshed = await AuthSessionManager.instance.ensureValidAccessToken(
+      forceRefresh: true,
+    );
+    if (!isActive || controller.isClosed) return;
+    if (refreshed == null || refreshed.isEmpty) {
+      stop();
+      return;
+    }
+
+    consecutiveErrors = 0;
+    reconnectTimer?.cancel();
+    reconnectTimer = Timer(const Duration(seconds: 2), () {
+      if (isActive && !controller.isClosed) {
+        unawaited(start());
+      }
+    });
+  }
+
+  start = () async {
     try {
       if (!isActive || controller.isClosed) return;
-      final token = await TokenStorage.getToken();
+      final token = await AuthSessionManager.instance.ensureValidAccessToken();
       if (!isActive || controller.isClosed) return;
-
-      String targetUrl = url;
-      if (token != null && token.isNotEmpty) {
-        final sep = targetUrl.contains('?') ? '&' : '?';
-        targetUrl = '$targetUrl${sep}access_token=${Uri.encodeComponent(token)}';
+      if (token == null || token.isEmpty) {
+        stop();
+        return;
       }
+
+      final sep = url.contains('?') ? '&' : '?';
+      final targetUrl = '$url${sep}access_token=${Uri.encodeComponent(token)}';
 
       final es = _JSEventSource(targetUrl);
       eventSource = es;
@@ -107,11 +146,13 @@ Stream<String> connectSseStream(String url) {
 
       es.onopen = ((JSAny? _) {
         consecutiveErrors = 0;
+        refreshReconnectAttempts = 0;
       }).toJS;
 
       es.onmessage = ((_JSMessageEvent event) {
         if (!isActive || controller.isClosed) return;
         consecutiveErrors = 0;
+        refreshReconnectAttempts = 0;
         final rawData = event.data;
         if (rawData != null && rawData.isA<JSString>()) {
           final text = (rawData as JSString).toDart.trim();
@@ -127,9 +168,10 @@ Stream<String> connectSseStream(String url) {
           return;
         }
         consecutiveErrors++;
-        // readyState == 2 (CLOSED) ou erros consecutivos (ex: 401/JWT expirado) encerram para evitar loop infinito
+        // Em readyState == 2 (CLOSED) ou erros consecutivos (ex: JWT 15min expirado),
+        // tenta renovar o token uma vez antes de encerrar o stream.
         if (es.readyState == 2 || consecutiveErrors >= maxConsecutiveErrors) {
-          stop();
+          unawaited(recoverWithFreshToken());
         }
       }).toJS;
     } catch (_) {
@@ -137,10 +179,10 @@ Stream<String> connectSseStream(String url) {
         stop();
       }
     }
-  }
+  };
 
   controller = StreamController<String>(
-    onListen: start,
+    onListen: () => unawaited(start()),
     onCancel: stop,
   );
 

@@ -3,6 +3,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_endpoints.dart';
 import '../../../core/services/system_security_service.dart';
 import '../models/match_series_dto.dart';
+import '../models/upload_replay_response_dto.dart';
 
 /// Controller para orquestração de detalhes e lançamentos de resultados de partidas.
 class MatchesController extends ChangeNotifier {
@@ -20,6 +21,9 @@ class MatchesController extends ChangeNotifier {
 
   int? _expandedGameDetailsNumber;
   int? get expandedGameDetailsNumber => _expandedGameDetailsNumber;
+
+  UploadReplayResponseDto? _lastUploadResult;
+  UploadReplayResponseDto? get lastUploadResult => _lastUploadResult;
 
   bool _isDisposed = false;
 
@@ -185,16 +189,18 @@ class MatchesController extends ChangeNotifier {
 
     _isSubmitting = true;
     _errorMessage = null;
+    _lastUploadResult = null;
     notifyListeners();
 
     try {
-      await ApiClient.uploadMultipart(
+      final json = await ApiClient.uploadMultipart(
         ApiEndpoints.matchReplay(matchId),
         fileBytes: fileBytes,
         fileName: fileName,
         fileField: 'replayFile',
         requiresAuth: true,
       );
+      _lastUploadResult = UploadReplayResponseDto.fromJson(json);
 
       await fetchSeries(matchId, silent: true);
       return null;
@@ -267,10 +273,11 @@ class MatchesController extends ChangeNotifier {
 
     _isSubmitting = true;
     _errorMessage = null;
+    _lastUploadResult = null;
     notifyListeners();
 
     try {
-      await ApiClient.uploadMultipart(
+      final json = await ApiClient.uploadMultipart(
         ApiEndpoints.matchGameReplay(matchId, gameNumber),
         fileBytes: fileBytes,
         fileName: fileName,
@@ -278,6 +285,7 @@ class MatchesController extends ChangeNotifier {
         method: 'PUT',
         requiresAuth: true,
       );
+      _lastUploadResult = UploadReplayResponseDto.fromJson(json);
 
       await fetchSeries(matchId, silent: true);
       return null;

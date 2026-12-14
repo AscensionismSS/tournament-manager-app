@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/network/signalr_service.dart';
-import '../../../core/network/tournament_events_service.dart';
+import '../../../core/network/auth_session_manager.dart';
 import '../../../core/shared_widgets/shared_widgets.dart';
 import '../../../core/storage/token_storage.dart';
 import '../../../core/theme/theme.dart';
@@ -22,24 +21,31 @@ class UserProfileMenu extends StatefulWidget {
   const UserProfileMenu({super.key});
 
   /// Fluxo unificado e seguro de confirmação e encerramento de sessão (DRY).
-  static Future<void> confirmAndLogout(BuildContext context) async {
+  static Future<void> confirmAndLogout(
+    BuildContext context, {
+    bool allDevices = false,
+  }) async {
     final confirm = await AppConfirmDialog.show(
       context,
-      title: 'ENCERRAR SESSÃO',
-      message: 'Deseja realmente sair da sua conta?',
-      confirmLabel: 'SAIR',
+      title: allDevices ? 'SAIR DE TODOS OS DISPOSITIVOS' : 'ENCERRAR SESSÃO',
+      message: allDevices
+          ? 'Deseja encerrar sua sessão em todos os dispositivos conectados?'
+          : 'Deseja realmente sair da sua conta?',
+      confirmLabel: allDevices ? 'SAIR DE TODOS' : 'SAIR',
       cancelLabel: 'CANCELAR',
       isDestructive: true,
       icon: Icons.logout_rounded,
     );
 
     if (confirm && context.mounted) {
-      TournamentEventsService.instance.stopGlobalStream();
-      TournamentEventsService.instance.clearAll();
-      await SignalRService.instance.stop();
-      await TokenStorage.clear();
+      await AuthSessionManager.instance.logout(allDevices: allDevices);
       if (context.mounted) {
-        AppFeedback.showInfo(context, message: 'Sessão encerrada com sucesso.');
+        AppFeedback.showInfo(
+          context,
+          message: allDevices
+              ? 'Todas as sessões foram encerradas com sucesso.'
+              : 'Sessão encerrada com sucesso.',
+        );
         context.go('/login');
       }
     }
@@ -80,6 +86,8 @@ class _UserProfileMenuState extends State<UserProfileMenu> {
           onSelected: (value) {
             if (value == 'logout') {
               UserProfileMenu.confirmAndLogout(context);
+            } else if (value == 'logout_all') {
+              UserProfileMenu.confirmAndLogout(context, allDevices: true);
             } else if (value == 'steam') {
               SteamConfigDialog.show(
                 context,
@@ -366,6 +374,30 @@ class _UserProfileMenuState extends State<UserProfileMenu> {
                       color: AppColors.feedbackError,
                       fontWeight: FontWeight.w600,
                       fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const PopupMenuItem(
+              value: 'logout_all',
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.devices_rounded,
+                    size: 18,
+                    color: AppColors.feedbackError,
+                  ),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Sair de todos os dispositivos',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppColors.feedbackError,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ],

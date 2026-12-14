@@ -81,6 +81,7 @@ class GameSubmitResultDialog extends StatefulWidget {
   final int gameNumber;
   final MatchGameSummaryDto? existingGame;
   final bool isEditing;
+  final bool replayOnly;
   final List<TournamentTeamDto>? tournamentTeams;
 
   const GameSubmitResultDialog({
@@ -89,6 +90,7 @@ class GameSubmitResultDialog extends StatefulWidget {
     required this.gameNumber,
     this.existingGame,
     this.isEditing = false,
+    this.replayOnly = false,
     this.tournamentTeams,
   });
 
@@ -98,6 +100,7 @@ class GameSubmitResultDialog extends StatefulWidget {
     required int gameNumber,
     MatchGameSummaryDto? existingGame,
     bool isEditing = false,
+    bool replayOnly = false,
     List<TournamentTeamDto>? tournamentTeams,
   }) {
     return showDialog<GameSubmitResultPayload>(
@@ -108,6 +111,7 @@ class GameSubmitResultDialog extends StatefulWidget {
         gameNumber: gameNumber,
         existingGame: existingGame,
         isEditing: isEditing,
+        replayOnly: replayOnly,
         tournamentTeams: tournamentTeams,
       ),
     );
@@ -128,8 +132,10 @@ class _GameSubmitResultDialogState extends State<GameSubmitResultDialog> {
   late final TextEditingController _teamAKillsController;
   late final TextEditingController _teamBKillsController;
 
-  bool get _isEditMode => widget.isEditing || widget.existingGame != null;
-  bool get _canRevert => _isEditMode && widget.series.games.isNotEmpty;
+  bool get _isEditMode =>
+      !widget.replayOnly && (widget.isEditing || widget.existingGame != null);
+  bool get _canRevert =>
+      !widget.replayOnly && _isEditMode && widget.series.games.isNotEmpty;
   bool get _isPreviousGame =>
       _isEditMode && widget.gameNumber < widget.series.games.length;
   bool get _canUndoLastGame =>
@@ -142,7 +148,9 @@ class _GameSubmitResultDialogState extends State<GameSubmitResultDialog> {
     super.initState();
     final game = widget.existingGame;
 
-    _activeTab = _isEditMode ? _SubmitTab.manual : _SubmitTab.replay;
+    _activeTab = widget.replayOnly
+        ? _SubmitTab.replay
+        : (_isEditMode ? _SubmitTab.manual : _SubmitTab.replay);
     _isWalkover = game?.isWalkover ?? false;
 
     _selectedWinnerTeamId = (game != null && game.winnerTeamId.isNotEmpty)
@@ -306,9 +314,11 @@ class _GameSubmitResultDialogState extends State<GameSubmitResultDialog> {
     );
 
     return AppDialog(
-      title: _isEditMode
-          ? 'Game #${widget.gameNumber} • Editar Resultado'
-          : 'Game #${widget.gameNumber} • Enviar Resultado',
+      title: widget.replayOnly
+          ? 'Game #${widget.gameNumber} • Enviar Replay'
+          : (_isEditMode
+              ? 'Game #${widget.gameNumber} • Editar Resultado'
+              : 'Game #${widget.gameNumber} • Enviar Resultado'),
       icon: _isEditMode ? Icons.edit_note_rounded : Icons.sports_esports_rounded,
       maxWidth: 460,
       contentPadding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
@@ -323,12 +333,14 @@ class _GameSubmitResultDialogState extends State<GameSubmitResultDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildModeTabs(),
-          const SizedBox(height: 12),
+          if (!widget.replayOnly) ...[
+            _buildModeTabs(),
+            const SizedBox(height: 12),
+          ],
           GameSeriesContextStrip(
             series: widget.series,
             tournamentTeams: widget.tournamentTeams,
-            isSelectable: _activeTab == _SubmitTab.manual,
+            isSelectable: !widget.replayOnly && _activeTab == _SubmitTab.manual,
             isWinnerLocked: _isPreviousGame,
             selectedWinnerTeamId: _selectedWinnerTeamId,
             originalWinnerTeamId: widget.existingGame?.winnerTeamId,
@@ -340,42 +352,49 @@ class _GameSubmitResultDialogState extends State<GameSubmitResultDialog> {
           const SizedBox(height: 12),
           SizedBox(
             height: 336,
-            child: IndexedStack(
-              index: _activeTab == _SubmitTab.replay
-                  ? 0
-                  : (_activeTab == _SubmitTab.manual || !_canRevert ? 1 : 2),
-              children: [
-                GameSubmitReplaySection(
-                  isEditing: _isEditMode,
-                  onPickReplay: _onPickReplay,
-                ),
-                GameSubmitManualSection(
-                  series: widget.series,
-                  formKey: _formKey,
-                  selectedFirstPickTeamId: _selectedFirstPickTeamId,
-                  isWalkover: _isWalkover,
-                  isEditing: _isEditMode,
-                  teamAName: teamAName,
-                  teamBName: teamBName,
-                  durationController: _durationController,
-                  teamAKillsController: _teamAKillsController,
-                  teamBKillsController: _teamBKillsController,
-                  onSelectFirstPick: (id) =>
-                      setState(() => _selectedFirstPickTeamId = id),
-                  onToggleWalkover: _onToggleWalkover,
-                  onCancel: () => Navigator.of(context).pop(),
-                  onConfirm: _onConfirmManualOrWalkover,
-                ),
-                if (_canRevert)
-                  GameSubmitRevertSection(
-                    lastGameNumber: widget.series.games.length,
-                    showUndoLastGame: _canUndoLastGame,
-                    onUndoLastGame: _onUndoLastGame,
-                    onRollbackSeries: _onRollbackSeries,
-                    onCancel: () => Navigator.of(context).pop(),
+            child: widget.replayOnly
+                ? GameSubmitReplaySection(
+                    isEditing: false,
+                    onPickReplay: _onPickReplay,
+                  )
+                : IndexedStack(
+                    index: _activeTab == _SubmitTab.replay
+                        ? 0
+                        : (_activeTab == _SubmitTab.manual || !_canRevert
+                            ? 1
+                            : 2),
+                    children: [
+                      GameSubmitReplaySection(
+                        isEditing: _isEditMode,
+                        onPickReplay: _onPickReplay,
+                      ),
+                      GameSubmitManualSection(
+                        series: widget.series,
+                        formKey: _formKey,
+                        selectedFirstPickTeamId: _selectedFirstPickTeamId,
+                        isWalkover: _isWalkover,
+                        isEditing: _isEditMode,
+                        teamAName: teamAName,
+                        teamBName: teamBName,
+                        durationController: _durationController,
+                        teamAKillsController: _teamAKillsController,
+                        teamBKillsController: _teamBKillsController,
+                        onSelectFirstPick: (id) =>
+                            setState(() => _selectedFirstPickTeamId = id),
+                        onToggleWalkover: _onToggleWalkover,
+                        onCancel: () => Navigator.of(context).pop(),
+                        onConfirm: _onConfirmManualOrWalkover,
+                      ),
+                      if (_canRevert)
+                        GameSubmitRevertSection(
+                          lastGameNumber: widget.series.games.length,
+                          showUndoLastGame: _canUndoLastGame,
+                          onUndoLastGame: _onUndoLastGame,
+                          onRollbackSeries: _onRollbackSeries,
+                          onCancel: () => Navigator.of(context).pop(),
+                        ),
+                    ],
                   ),
-              ],
-            ),
           ),
         ],
       ),

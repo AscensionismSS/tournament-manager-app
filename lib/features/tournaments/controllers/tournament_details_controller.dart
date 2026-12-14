@@ -13,6 +13,7 @@ import '../models/tournament_status.dart';
 import '../models/match_series_summary_dto.dart';
 import '../models/tournament_standings_dto.dart';
 import '../../draft/models/draft_state_snapshot_dto.dart';
+import '../../draft/models/draft_team_dto.dart';
 
 /// Abas da página interna de um Campeonato com seus respectivos slugs de rota no GoRouter
 enum TournamentDetailTab {
@@ -358,6 +359,17 @@ class TournamentDetailsController extends ChangeNotifier {
     return result;
   }
 
+  bool _shouldFetchDraftSnapshotFor(TournamentDto? tournament) {
+    final canManage =
+        TokenStorage.profileNotifier.value?.canManageTournaments ?? false;
+    if (canManage) return true;
+    if (tournament == null) return false;
+    return tournament.status != TournamentStatus.groupStage &&
+        tournament.status != TournamentStatus.playoffs &&
+        tournament.status != TournamentStatus.completed &&
+        tournament.status != TournamentStatus.canceled;
+  }
+
   /// Busca campeonato, tabela de grupos e partidas em paralelo (1 RTT ao invés de cascata sequencial)
   Future<void> fetchTournament({bool silent = false}) async {
     if (_isDisposed) return;
@@ -371,6 +383,9 @@ class TournamentDetailsController extends ChangeNotifier {
 
     try {
       final knownDraftSessionId = _tournament?.draftSessionId;
+      final canFetchKnownDraft = knownDraftSessionId != null &&
+          knownDraftSessionId.isNotEmpty &&
+          _shouldFetchDraftSnapshotFor(_tournament);
       final shouldFetchStandings =
           _tournament == null || _tournament!.hasGroupStage;
       final results = await Future.wait<dynamic>([
@@ -381,7 +396,7 @@ class TournamentDetailsController extends ChangeNotifier {
         if (shouldFetchStandings)
           _fetchStandingsSilently(seq: seq, preserveOnError: silent),
         _fetchMatchesSilently(seq: seq, preserveOnError: silent),
-        if (knownDraftSessionId != null && knownDraftSessionId.isNotEmpty)
+        if (canFetchKnownDraft)
           _fetchDraftSnapshotByIdSilently(
             knownDraftSessionId,
             seq: seq,
@@ -408,9 +423,12 @@ class TournamentDetailsController extends ChangeNotifier {
       }
 
       final updatedSessionId = _tournament?.draftSessionId;
-      if (updatedSessionId == null || updatedSessionId.isEmpty) {
+      if (updatedSessionId == null ||
+          updatedSessionId.isEmpty ||
+          !_shouldFetchDraftSnapshotFor(_tournament)) {
         _draftSnapshot = null;
-      } else if (updatedSessionId != knownDraftSessionId) {
+      } else if (!canFetchKnownDraft ||
+          updatedSessionId != knownDraftSessionId) {
         await _fetchDraftSnapshotByIdSilently(
           updatedSessionId,
           seq: seq,
@@ -803,6 +821,26 @@ class TournamentDetailsController extends ChangeNotifier {
     }
   }
 
+  Future<String?> completeTournament() async {
+    _isSubmittingAction = true;
+    notifyListeners();
+    try {
+      await ApiClient.post(
+        ApiEndpoints.tournamentComplete(tournamentId),
+        requiresAuth: true,
+      );
+      await fetchTournament();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (e) {
+      return 'Erro ao finalizar o campeonato: $e';
+    } finally {
+      _isSubmittingAction = false;
+      notifyListeners();
+    }
+  }
+
   Future<String?> deleteTournament() async {
     _isSubmittingAction = true;
     notifyListeners();
@@ -820,5 +858,92 @@ class TournamentDetailsController extends ChangeNotifier {
       _isSubmittingAction = false;
       notifyListeners();
     }
+  }
+
+  /// Verifica se um usuário não-admin é elegível para enviar replay como capitão
+  /// em uma série ativa, seguindo as mesmas regras de `ReplayValidationService.cs`.
+  static bool isCaptainEligibleForReplay({
+    required TournamentDto? tournament,
+    required MatchSeriesSummaryDto match,
+    required List<DraftTeamDto>? draftTeams,
+    required bool canManage,
+    required String? currentUserId,
+    bool? isGlobalResultSubmissionLocked,
+  }) {
+    if (canManage) return false;
+
+    final uid = currentUserId?.trim().toLowerCase();
+    if (uid == null || uid.isEmpty) return false;
+
+    if (tournament == null) return false;
+
+    if (tournament.status == TournamentStatus.completed ||
+        tournament.status == TournamentStatus.canceled ||
+        tournament.status == TournamentStatus.registrationOpen) {
+      return false;
+    }
+
+    final globalLocked = isGlobalResultSubmissionLocked ??
+        SystemSecurityService.instance.isResultSubmissionLocked;
+    if (tournament.isResultSubmissionLocked || globalLocked) {
+      return false;
+    }
+
+    if (tournament.status == TournamentStatus.playoffs &&
+        match.isGroupStageMatch) {
+      return false;
+    }
+
+    if (match.isCompleted || match.isCanceled) return false;
+
+    final teamAId = match.teamAId?.trim().toLowerCase();
+    final teamBId = match.teamBId?.trim().toLowerCase();
+    if (teamAId == null ||
+        teamAId.isEmpty ||
+        teamBId == null ||
+        teamBId.isEmpty) {
+      return false;
+    }
+
+    // 1. Fonte pública canônica (SYNC-20261208-03): captainId em tournament.teams
+    for (final team in tournament.teams) {
+      final tid = team.id.trim().toLowerCase();
+      if (tid != teamAId && tid != teamBId) continue;
+      final capId = team.captainId?.trim().toLowerCase();
+      if (capId != null && capId == uid) {
+        return true;
+      }
+    }
+
+    // 2. Fallback para draftTeams (ex.: durante draft ao vivo ou quando disponível)
+    if (draftTeams != null && draftTeams.isNotEmpty) {
+      for (final team in draftTeams) {
+        final tid = team.id.trim().toLowerCase();
+        if (tid != teamAId && tid != teamBId) continue;
+        final capId = team.captainId?.trim().toLowerCase();
+        if (capId != null && capId == uid) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  /// Conveniência de instância para verificar elegibilidade de capitão na série.
+  bool canCaptainSubmitReplayFor(
+    MatchSeriesSummaryDto match, {
+    required bool canManage,
+    required String? currentUserId,
+    bool? isGlobalResultSubmissionLocked,
+  }) {
+    return isCaptainEligibleForReplay(
+      tournament: _tournament,
+      match: match,
+      draftTeams: _draftSnapshot?.teams,
+      canManage: canManage,
+      currentUserId: currentUserId,
+      isGlobalResultSubmissionLocked: isGlobalResultSubmissionLocked,
+    );
   }
 }

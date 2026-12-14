@@ -19,6 +19,8 @@ class TournamentSummaryDto {
   final String? championId;
   final String? championName;
   final DateTime createdAtUtc;
+  final DateTime? startDateUtc;
+  final DateTime? endDateUtc;
   final int registeredTeamCount;
   final int? registeredPlayerCount;
   final int? minRequiredPlayers;
@@ -37,6 +39,8 @@ class TournamentSummaryDto {
     this.championId,
     this.championName,
     required this.createdAtUtc,
+    this.startDateUtc,
+    this.endDateUtc,
     this.registeredTeamCount = 0,
     this.registeredPlayerCount,
     this.minRequiredPlayers,
@@ -60,6 +64,8 @@ class TournamentSummaryDto {
         json['createdAtUtc'],
         fallback: DateTime.now(),
       )!,
+      startDateUtc: AppDateFormatter.tryParse(json['startDateUtc']),
+      endDateUtc: AppDateFormatter.tryParse(json['endDateUtc']),
       registeredTeamCount: (json['registeredTeamCount'] as num?)?.toInt() ?? 0,
       registeredPlayerCount: (json['registeredPlayerCount'] as num?)?.toInt(),
       minRequiredPlayers: (json['minRequiredPlayers'] as num?)?.toInt(),
@@ -164,8 +170,15 @@ class TournamentSummaryDto {
   bool get hasChampion =>
       championName != null && championName!.trim().isNotEmpty;
 
-  String get periodSummaryLabel =>
-      'Criado em ${AppDateFormatter.formatDate(createdAtUtc)}';
+  String get periodSummaryLabel {
+    if (startDateUtc != null && endDateUtc != null) {
+      return 'Início: ${AppDateFormatter.formatDate(startDateUtc)} • Término: ${AppDateFormatter.formatDate(endDateUtc)}';
+    }
+    if (startDateUtc != null) {
+      return 'Início: ${AppDateFormatter.formatDate(startDateUtc)} • Término: Ainda não definido';
+    }
+    return 'Criado em ${AppDateFormatter.formatDate(createdAtUtc)}';
+  }
 
   String get actionCtaLabel =>
       isRegistrationOpen ? 'ACESSAR INSCRIÇÃO' : 'VER CAMPEONATO';
