@@ -131,55 +131,92 @@ class TournamentRoundSection extends StatelessWidget {
               ),
             ),
 
-            // Grid/Wrap de Confrontos da Rodada e Card de Folga (BYE) preenchendo os limites
-            Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              alignment: isMobile ? WrapAlignment.center : WrapAlignment.start,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                ...roundMatches.map(
-                  (m) {
-                    final canCaptainUpload = !isAdmin &&
-                        onCaptainUploadReplay != null &&
-                        TournamentDetailsController.isCaptainEligibleForReplay(
-                          tournament: tournament,
-                          match: m,
-                          draftTeams: draftTeams,
-                          canManage: isAdmin,
-                          currentUserId: currentUserId,
-                        );
-                    return TournamentSeriesCard(
-                      match: m,
+            // Grid de Confrontos da Rodada e Card de Folga (BYE) com altura alinhada por linha
+            Builder(
+              builder: (context) {
+                final List<Widget> allCards = [
+                  ...roundMatches.map(
+                    (m) {
+                      final canCaptainUpload = !isAdmin &&
+                          onCaptainUploadReplay != null &&
+                          TournamentDetailsController.isCaptainEligibleForReplay(
+                            tournament: tournament,
+                            match: m,
+                            draftTeams: draftTeams,
+                            canManage: isAdmin,
+                            currentUserId: currentUserId,
+                          );
+                      return TournamentSeriesCard(
+                        match: m,
+                        isMobile: isMobile,
+                        customCardWidth: calculatedCardWidth,
+                        onTap: onMatchTap,
+                        isAdmin: isAdmin,
+                        canCaptainUploadReplay: canCaptainUpload,
+                        onRecordResult: onRecordResult,
+                        onEditResult: onEditResult,
+                        onCaptainUploadReplay:
+                            canCaptainUpload ? onCaptainUploadReplay : null,
+                        onAdminManage: onAdminManage,
+                        draftTeams: draftTeams,
+                        tournamentTeams: tournament.teams,
+                        isResultSubmissionLocked:
+                            !tournament.status.isFinished &&
+                                tournament.isResultSubmissionLocked,
+                        resultLockReason: tournament.resultLockReason,
+                      );
+                    },
+                  ),
+                  ...resolvedByeTeams.map(
+                    (team) => TournamentByeCard(
+                      team: team,
+                      round: round,
                       isMobile: isMobile,
                       customCardWidth: calculatedCardWidth,
-                      onTap: onMatchTap,
-                      isAdmin: isAdmin,
-                      canCaptainUploadReplay: canCaptainUpload,
-                      onRecordResult: onRecordResult,
-                      onEditResult: onEditResult,
-                      onCaptainUploadReplay:
-                          canCaptainUpload ? onCaptainUploadReplay : null,
-                      onAdminManage: onAdminManage,
-                      draftTeams: draftTeams,
-                      tournamentTeams: tournament.teams,
-                      isResultSubmissionLocked:
-                          !tournament.status.isFinished &&
-                              tournament.isResultSubmissionLocked,
-                      resultLockReason: tournament.resultLockReason,
-                    );
-                  },
-                ),
-                ...resolvedByeTeams.map(
-                  (team) => TournamentByeCard(
-                    team: team,
-                    round: round,
-                    isMobile: isMobile,
-                    customCardWidth: calculatedCardWidth,
-                    formatMaxGames: formatMaxGames,
+                      formatMaxGames: formatMaxGames,
+                    ),
                   ),
-                ),
-              ],
+                ];
+
+                if (columns <= 1) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (int i = 0; i < allCards.length; i++) ...[
+                        if (i > 0) const SizedBox(height: spacing),
+                        allCards[i],
+                      ],
+                    ],
+                  );
+                }
+
+                final rows = <Widget>[];
+                for (int i = 0; i < allCards.length; i += columns) {
+                  final rowCards = allCards.skip(i).take(columns).toList();
+                  if (i > 0) rows.add(const SizedBox(height: spacing));
+                  rows.add(
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (int c = 0; c < columns; c++) ...[
+                            if (c > 0) const SizedBox(width: spacing),
+                            if (c < rowCards.length)
+                              Expanded(child: rowCards[c])
+                            else
+                              const Expanded(child: SizedBox.shrink()),
+                          ],
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: rows,
+                );
+              },
             ),
           ],
         );

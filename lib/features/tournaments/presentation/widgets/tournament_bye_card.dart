@@ -52,7 +52,7 @@ class TournamentByeCard extends StatelessWidget {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             // 1. Faixa Superior (Top Strip): Formato 'BYE' no centro e Status 'FOLGA' na direita
             Container(

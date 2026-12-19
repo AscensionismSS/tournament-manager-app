@@ -7,6 +7,7 @@ import '../../../core/network/tournament_events_service.dart';
 import '../../../core/network/tournament_webhook_event_dto.dart';
 import '../../../core/services/system_security_service.dart';
 import '../../../core/storage/token_storage.dart';
+import '../models/tournament_awards_dto.dart';
 import '../models/tournament_dto.dart';
 import '../models/tournament_result_lock_dto.dart';
 import '../models/tournament_status.dart';
@@ -23,7 +24,8 @@ enum TournamentDetailTab {
   teams('teams', 'Equipes', Icons.groups_rounded),
   groupStage('groups', 'Tabela de Grupos', Icons.grid_view_rounded),
   matches('matches', 'Partidas de Grupos', Icons.sports_esports_rounded),
-  playoffs('playoffs', 'Playoffs', Icons.account_tree_rounded);
+  playoffs('playoffs', 'Playoffs', Icons.account_tree_rounded),
+  awards('awards', 'Premiações', Icons.emoji_events_rounded);
 
   final String slug;
   final String label;
@@ -83,6 +85,15 @@ class TournamentDetailsController extends ChangeNotifier {
 
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
+
+  TournamentAwardsDto? _awards;
+  TournamentAwardsDto? get awards => _awards;
+
+  bool _isLoadingAwards = false;
+  bool get isLoadingAwards => _isLoadingAwards;
+
+  String? _awardsError;
+  String? get awardsError => _awardsError;
 
   TournamentDetailTab _activeTab;
   TournamentDetailTab get activeTab => _activeTab;
@@ -157,6 +168,10 @@ class TournamentDetailsController extends ChangeNotifier {
       tabs.add(TournamentDetailTab.draft);
     }
 
+    if (t != null && t.status == TournamentStatus.completed) {
+      tabs.add(TournamentDetailTab.awards);
+    }
+
     return tabs;
   }
 
@@ -203,6 +218,44 @@ class TournamentDetailsController extends ChangeNotifier {
     if (_activeTab != tab) {
       _activeTab = tab;
       notifyListeners();
+      if (tab == TournamentDetailTab.awards &&
+          _awards == null &&
+          !_isLoadingAwards) {
+        unawaited(fetchAwards());
+      }
+    }
+  }
+
+  /// Busca o Hall da Fama / Premiações do torneio finalizado (`GET /api/v1/tournaments/{id}/awards`).
+  Future<void> fetchAwards() async {
+    if (_isDisposed || _isLoadingAwards) return;
+    _isLoadingAwards = true;
+    _awardsError = null;
+    notifyListeners();
+
+    try {
+      final responseJson = await ApiClient.get(
+        ApiEndpoints.tournamentAwards(tournamentId),
+        requiresAuth: true,
+      );
+      if (_isDisposed) return;
+      final raw = responseJson['data'] is Map<String, dynamic>
+          ? responseJson['data'] as Map<String, dynamic>
+          : responseJson;
+      _awards = TournamentAwardsDto.fromJson(raw);
+    } on ApiException catch (e) {
+      if (!_isDisposed) {
+        _awardsError = e.message;
+      }
+    } catch (_) {
+      if (!_isDisposed) {
+        _awardsError = 'Não foi possível carregar o Hall da Fama do torneio.';
+      }
+    } finally {
+      if (!_isDisposed) {
+        _isLoadingAwards = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -410,6 +463,16 @@ class TournamentDetailsController extends ChangeNotifier {
           ? responseJson['data'] as Map<String, dynamic>
           : responseJson;
       _tournament = TournamentDto.fromJson(raw);
+
+      if (_tournament!.status != TournamentStatus.completed &&
+          _activeTab == TournamentDetailTab.awards) {
+        _activeTab = TournamentDetailTab.overview;
+      } else if (_tournament!.status == TournamentStatus.completed &&
+          _activeTab == TournamentDetailTab.awards &&
+          _awards == null &&
+          !_isLoadingAwards) {
+        unawaited(fetchAwards());
+      }
 
       if (!_tournament!.hasGroupStage) {
         _standings = [];

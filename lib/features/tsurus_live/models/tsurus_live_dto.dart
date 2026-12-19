@@ -187,7 +187,7 @@ class TsurusStreamerDto {
   }
 }
 
-/// Payload completo da aba Tsurus Live (`GET /api/v1/live` / `/live/overview`).
+/// Payload completo da aba Tsurus Live (`GET /api/v1/live`).
 class TsurusLiveOverviewDto {
   final bool isLiveStatusConfigured;
   final DateTime? syncedAtUtc;

@@ -15,6 +15,7 @@ import 'game_player_stats_view.dart';
 class GameDetailDialog extends StatefulWidget {
   final MatchSeriesDto? series;
   final MatchSeriesSummaryDto? summarySeries;
+  final String? matchSeriesId;
   final int initialGameNumber;
   final String? tournamentName;
   final List<DraftTeamDto>? draftTeams;
@@ -24,17 +25,23 @@ class GameDetailDialog extends StatefulWidget {
     super.key,
     this.series,
     this.summarySeries,
+    this.matchSeriesId,
     this.initialGameNumber = 1,
     this.tournamentName,
     this.draftTeams,
     this.tournamentTeams,
-  }) : assert(series != null || summarySeries != null);
+  }) : assert(
+          series != null ||
+              summarySeries != null ||
+              (matchSeriesId != null && matchSeriesId != ''),
+        );
 
   /// Abre o modal diretamente para um mapa específico
   static Future<void> show(
     BuildContext context, {
     MatchSeriesDto? series,
     MatchSeriesSummaryDto? summarySeries,
+    String? matchSeriesId,
     int initialGameNumber = 1,
     String? tournamentName,
     List<DraftTeamDto>? draftTeams,
@@ -46,6 +53,7 @@ class GameDetailDialog extends StatefulWidget {
       builder: (_) => GameDetailDialog(
         series: series,
         summarySeries: summarySeries,
+        matchSeriesId: matchSeriesId,
         initialGameNumber: initialGameNumber,
         tournamentName: tournamentName,
         draftTeams: draftTeams,
@@ -65,13 +73,19 @@ class _GameDetailDialogState extends State<GameDetailDialog> {
   @override
   void initState() {
     super.initState();
-    final initialMax = widget.series?.maxUnlockedGameNumber ??
-        widget.summarySeries!.maxUnlockedGameNumber;
-    _currentGameNumber = widget.initialGameNumber.clamp(1, initialMax);
-
-    if (widget.series == null && widget.summarySeries != null) {
+    if (widget.series != null) {
+      _currentGameNumber = widget.initialGameNumber
+          .clamp(1, widget.series!.maxUnlockedGameNumber);
+    } else if (widget.summarySeries != null) {
+      _currentGameNumber = widget.initialGameNumber
+          .clamp(1, widget.summarySeries!.maxUnlockedGameNumber);
       _matchesController = MatchesController();
       _matchesController!.fetchSeries(widget.summarySeries!.id);
+    } else {
+      _currentGameNumber =
+          widget.initialGameNumber < 1 ? 1 : widget.initialGameNumber;
+      _matchesController = MatchesController();
+      _matchesController!.fetchSeries(widget.matchSeriesId!);
     }
   }
 
@@ -79,18 +93,6 @@ class _GameDetailDialogState extends State<GameDetailDialog> {
   void dispose() {
     _matchesController?.dispose();
     super.dispose();
-  }
-
-  void _onPreviousGame() {
-    if (_currentGameNumber > 1) {
-      setState(() => _currentGameNumber--);
-    }
-  }
-
-  void _onNextGame(MatchSeriesDto activeSeries) {
-    if (_currentGameNumber < activeSeries.maxUnlockedGameNumber) {
-      setState(() => _currentGameNumber++);
-    }
   }
 
   @override
@@ -107,10 +109,10 @@ class _GameDetailDialogState extends State<GameDetailDialog> {
           return _buildWithSeries(context, loaded);
         }
 
-        final summary = widget.summarySeries!;
+        final summary = widget.summarySeries;
         final error = _matchesController!.errorMessage;
         return AppDialog(
-          title: summary.seriesDialogTitle,
+          title: summary?.seriesDialogTitle ?? 'Detalhes da Partida',
           icon: Icons.analytics_outlined,
           iconColor: AppColors.dotaGold,
           maxWidth: 1080,
@@ -168,19 +170,27 @@ class _GameDetailDialogState extends State<GameDetailDialog> {
     final isMobile = screenWidth < 700;
     final isCompactHeader = screenWidth < 860;
 
-    final navBar = GameHeaderNavigationBar(
-      series: series,
-      currentGameNumber: safeGameNumber,
-      totalGames: totalGames,
-      onSelectGame: (gameNum) {
-        if (gameNum <= maxUnlocked) {
-          setState(() => _currentGameNumber = gameNum);
-        }
-      },
-      onPreviousGame: safeGameNumber > 1 ? _onPreviousGame : null,
-      onNextGame:
-          safeGameNumber < maxUnlocked ? () => _onNextGame(series) : null,
-    );
+    final gameSelectBox = totalGames > 1
+        ? AppSelectBox<int>(
+            value: safeGameNumber,
+            width: 112,
+            height: 32,
+            accentColor: AppColors.dotaGold,
+            isHighlighted: true,
+            options: [
+              for (int i = 1; i <= maxUnlocked; i++)
+                AppSelectOption<int>(
+                  value: i,
+                  label: 'Jogo $i',
+                ),
+            ],
+            onChanged: (selected) {
+              if (selected != null && selected <= maxUnlocked) {
+                setState(() => _currentGameNumber = selected);
+              }
+            },
+          )
+        : null;
 
     final effectiveTournamentName =
         (widget.tournamentName ?? series.tournamentName)?.trim();
@@ -232,6 +242,7 @@ class _GameDetailDialogState extends State<GameDetailDialog> {
       icon: Icons.sports_esports_rounded,
       iconColor: AppColors.dotaGold,
       title: series.seriesDialogTitle,
+      titleBadge: gameSelectBox,
       centerHeader: (!isCompactHeader && tournamentBadge != null)
           ? Center(child: tournamentBadge)
           : null,
@@ -244,8 +255,6 @@ class _GameDetailDialogState extends State<GameDetailDialog> {
             Center(child: tournamentBadge),
             const SizedBox(height: 8),
           ],
-          Center(child: navBar),
-          const SizedBox(height: 8),
           if (game != null)
             _buildPlayedGameContent(game, series)
           else

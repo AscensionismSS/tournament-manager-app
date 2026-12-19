@@ -135,7 +135,7 @@ class ApiEndpoints {
       '$baseUrl/admin/members/$userId/status';
 
   // ==========================================
-  // 3. Torneios (TournamentsController)
+  // 4. Torneios (TournamentsController)
   // ==========================================
   static String tournaments({String? status}) =>
       status != null ? '$baseUrl/tournaments?status=$status' : '$baseUrl/tournaments';
@@ -144,6 +144,8 @@ class ApiEndpoints {
       : '$baseUrl/tournaments/options';
   static String get tournamentUploadBanner => '$baseUrl/tournaments/upload-banner';
   static String tournamentById(String id) => '$baseUrl/tournaments/$id';
+  static String tournamentAwards(String id) =>
+      '$baseUrl/tournaments/${Uri.encodeComponent(id)}/awards';
   static String tournamentMatches(String id) => '$baseUrl/tournaments/$id/matches';
   static String tournamentStandings(String id) => '$baseUrl/tournaments/$id/standings';
   static String tournamentTeams(String id) => '$baseUrl/tournaments/$id/teams';
@@ -166,7 +168,7 @@ class ApiEndpoints {
   static String tournamentEventsById(String id) => '$baseUrl/tournaments/$id/events';
 
   // ==========================================
-  // 4. Draft Sessions (DraftController)
+  // 5. Draft Sessions (DraftController)
   // ==========================================
   static String draftSnapshot(String draftSessionId) => '$baseUrl/draft/$draftSessionId';
   static String draftPool(String draftSessionId) => '$baseUrl/draft/$draftSessionId/pool';
@@ -207,7 +209,7 @@ class ApiEndpoints {
   static String draftComplete(String draftSessionId) => '$baseUrl/draft/$draftSessionId/complete';
 
   // ==========================================
-  // 5. Partidas (MatchesController)
+  // 6. Partidas (MatchesController)
   // ==========================================
   static String matchById(String id) => '$baseUrl/matches/$id';
   static String matchManualResult(String id) => '$baseUrl/matches/$id/result/manual';
@@ -241,7 +243,7 @@ class ApiEndpoints {
       '$baseUrl/matches/pending-submissions/${Uri.encodeComponent(submissionId.trim())}/reject';
 
   // ==========================================
-  // 6. Convites (InvitationsController)
+  // 7. Convites (InvitationsController)
   // ==========================================
   static String get invitations => '$baseUrl/invitations';
   static String get invitationExpirationOptions => '$baseUrl/invitations/expiration-options';
@@ -250,23 +252,23 @@ class ApiEndpoints {
       '$baseUrl/invitations/validate/${Uri.encodeComponent(code.trim())}';
 
   // ==========================================
-  // 7. Preferências de Admin (AdminPreferencesController)
+  // 8. Preferências de Admin (AdminPreferencesController)
   // ==========================================
   static String get adminPreferences => '$baseUrl/admin/preferences';
 
   // ==========================================
-  // 8. Segurança e Travas Globais (AdminSecuritySettingsController)
+  // 9. Segurança e Travas Globais (AdminSecuritySettingsController)
   // ==========================================
   static String get publicSecurityStatus => '$baseUrl/system/security-settings';
   static String get adminSecuritySettings => '$baseUrl/admin/security-settings';
 
   // ==========================================
-  // 9. Cenário Pro (ProMatchesController)
+  // 10. Cenário Pro (ProMatchesController)
   // ==========================================
   static String get proMatchesOverview => '$baseUrl/pro-matches';
 
   // ==========================================
-  // 10. Estatísticas e Perfil de Jogador (PlayersController)
+  // 11. Estatísticas e Perfil de Jogador (PlayersController)
   // ==========================================
   static String playerStats(String nick, {String? tournamentId}) {
     final safeNick = Uri.encodeComponent(nick.trim());
@@ -314,7 +316,7 @@ class ApiEndpoints {
   }
 
   // ==========================================
-  // 11. Tsurus Live (TsurusLiveController)
+  // 12. Tsurus Live (TsurusLiveController)
   // ==========================================
   static String get tsurusLiveOverview => '$baseUrl/live';
 }

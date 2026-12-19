@@ -112,14 +112,22 @@ class AppDialog extends StatelessWidget {
                       ],
                       if (centerHeader != null) ...[
                         Expanded(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              title.toUpperCase(),
-                              style: _headerTitleStyle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  title.toUpperCase(),
+                                  style: _headerTitleStyle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (titleBadge != null) ...[
+                                const SizedBox(width: 10),
+                                titleBadge!,
+                              ],
+                            ],
                           ),
                         ),
                         Padding(

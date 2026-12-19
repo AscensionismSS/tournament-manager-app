@@ -26,39 +26,7 @@ class GameHeaderNavigationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (totalGames <= 1) {
-      return Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          decoration: BoxDecoration(
-            color: AppColors.background.withValues(alpha: 0.65),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: AppColors.border.withValues(alpha: 0.85),
-              width: 0.85,
-            ),
-          ),
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.sports_esports_rounded,
-                size: 13.5,
-                color: AppColors.dotaGoldLight,
-              ),
-              SizedBox(width: 7),
-              Text(
-                'JOGO 1 (MD1) • PARTIDA ÚNICA',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.5,
-                  color: AppColors.dotaGoldLight,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+      return const SizedBox.shrink();
     }
 
     return Center(

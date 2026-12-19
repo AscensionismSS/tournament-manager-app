@@ -460,16 +460,18 @@ class _BracketTreeCanvasState extends State<BracketTreeCanvas> {
             ? '1 TROFÉU'
             : '$slotsInCol ${slotsInCol == 1 ? "SÉRIE" : "SÉRIES"}';
 
+        final double headerWidth = isChampion
+            ? (layout.championNode?.width ?? _engine.cardWidth)
+            : _engine.cardWidth;
+        final double rightMargin = colIndex == sortedCols.last
+            ? 0.0
+            : (colIndex + 1 == sortedCols.last && layout.championNode != null
+                ? _engine.columnGap + 32.0
+                : _engine.columnGap);
+
         return Container(
-          width: isChampion ? 280.0 : 260.0,
-          margin: EdgeInsets.only(
-            right: colIndex == sortedCols.last
-                ? 0
-                : (colIndex + 1 == sortedCols.last &&
-                        layout.championNode != null
-                    ? 76.0
-                    : 44.0),
-          ),
+          width: headerWidth,
+          margin: EdgeInsets.only(right: rightMargin),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             color: accentColor != null

@@ -11,6 +11,7 @@ import '../models/tournament_dto.dart';
 import '../../auth/models/login_response.dart';
 import '../../draft/presentation/widgets/draft_redirect_card.dart';
 import 'widgets/tournament_action_dialogs.dart';
+import 'widgets/tournament_awards_tab.dart';
 import 'widgets/tournament_details_header.dart';
 import 'widgets/tournament_group_stage_tab.dart';
 import 'widgets/tournament_matches_tab.dart';
@@ -348,6 +349,13 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                     gIdx,
                   )
               : null,
+        );
+      case TournamentDetailTab.awards:
+        return TournamentAwardsTab(
+          awards: _controller.awards,
+          isLoading: _controller.isLoadingAwards,
+          errorMessage: _controller.awardsError,
+          onRetry: _controller.fetchAwards,
         );
     }
   }

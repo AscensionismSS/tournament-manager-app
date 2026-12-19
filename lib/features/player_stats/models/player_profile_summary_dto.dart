@@ -61,7 +61,7 @@ class PlayerProfileSummaryDto {
         (rawTwitchUrl != null && rawTwitchUrl.isNotEmpty)
             ? rawTwitchUrl
             : (twitchLogin != null
-                ? 'https://www.twitch.tv/$twitchLogin'
+                ? 'https://www.twitch.tv/${Uri.encodeComponent(twitchLogin)}'
                 : null);
 
     return PlayerProfileSummaryDto(
@@ -101,7 +101,7 @@ class PlayerProfileSummaryDto {
   String? get openDotaUrl {
     final friendId = dotaFriendId?.trim();
     if (friendId == null || friendId.isEmpty) return null;
-    return 'https://www.opendota.com/players/$friendId';
+    return 'https://www.opendota.com/players/${Uri.encodeComponent(friendId)}';
   }
 }
 

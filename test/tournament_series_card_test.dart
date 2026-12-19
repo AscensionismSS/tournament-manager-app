@@ -147,28 +147,45 @@ void main() {
         ],
       );
 
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
       await tester.pumpWidget(
-        const MaterialApp(
+        MaterialApp(
+          key: UniqueKey(),
           home: Scaffold(
-            body: GameDetailDialog(
-              series: fullMatch,
-              initialGameNumber: 2,
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => GameDetailDialog.show(
+                  context,
+                  series: fullMatch,
+                  initialGameNumber: 2,
+                ),
+                child: const Text('OPEN_DIALOG'),
+              ),
             ),
           ),
         ),
       );
-      await tester.pump();
 
-      expect(find.text('G2'), findsWidgets);
+      await tester.tap(find.text('OPEN_DIALOG'));
+      await tester.pumpAndSettle();
 
-      // Tap previous map button (<) to go to Map 1
-      final prevMapFinder = find.byTooltip('Jogo Anterior');
-      expect(prevMapFinder, findsOneWidget);
-      await tester.tap(prevMapFinder);
-      await tester.pump();
+      expect(find.text('Jogo 2'), findsOneWidget);
+
+      // Tap select box to open dropdown and choose Jogo 1
+      await tester.tap(find.text('Jogo 2'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Jogo 1').last);
+      await tester.pumpAndSettle();
 
       // Verify navigated to Map 1
-      expect(find.text('G1'), findsWidgets);
+      expect(find.text('Jogo 1'), findsOneWidget);
     });
 
     testWidgets('renders played game with hero stats and win indicators',
