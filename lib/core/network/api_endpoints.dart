@@ -278,11 +278,6 @@ class ApiEndpoints {
     return '$baseUrl/players/$safeNick/stats';
   }
 
-  static String playerTitles(String nick) {
-    final safeNick = Uri.encodeComponent(nick.trim());
-    return '$baseUrl/players/$safeNick/titles';
-  }
-
   static String playerMatches(
     String nick, {
     String? tournamentId,

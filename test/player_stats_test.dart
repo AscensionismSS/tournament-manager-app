@@ -5,9 +5,7 @@ import 'package:tournament_creator_front/core/shared_widgets/app_player_card.dar
 import 'package:tournament_creator_front/core/theme/app_theme.dart';
 import 'package:tournament_creator_front/features/player_stats/models/player_matches_dto.dart';
 import 'package:tournament_creator_front/features/player_stats/models/player_stats_dto.dart';
-import 'package:tournament_creator_front/features/player_stats/models/player_titles_dto.dart';
 import 'package:tournament_creator_front/features/player_stats/presentation/widgets/player_overview_tab.dart';
-import 'package:tournament_creator_front/features/player_stats/presentation/widgets/player_titles_tab.dart';
 
 void main() {
   testWidgets('AppPlayerCard dispara onTap ao clicar', (tester) async {
@@ -35,7 +33,7 @@ void main() {
     expect(tapped, isTrue);
   });
 
-  testWidgets('PlayerOverviewTab, PlayerTitlesTab e PlayerMatchesTab renderizam sem erros',
+  testWidgets('PlayerOverviewTab e PlayerMatchesTab renderizam sem erros',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -86,57 +84,6 @@ void main() {
         {
           'tournamentId': '33333333-3333-3333-3333-333333333333',
           'tournamentName': 'Copa Tsurus',
-        },
-      ],
-    });
-
-    final titles = PlayerTitlesDto.fromJson({
-      'totalTitles': 1,
-      'runnerUpCount': 0,
-      'top3Count': 1,
-      'titles': [
-        {
-          'tournamentId': '33333333-3333-3333-3333-333333333333',
-          'tournamentName': 'Copa Tsurus',
-          'teamId': '44444444-4444-4444-4444-444444444444',
-          'teamName': 'Team Alpha',
-          'roleInTeam': 'Capitão',
-          'awardedAtUtc': '2026-10-01T00:00:00Z',
-        },
-      ],
-      'editionAwards': [
-        {
-          'tournamentId': '33333333-3333-3333-3333-333333333333',
-          'tournamentName': 'Copa Tsurus',
-          'teamId': '44444444-4444-4444-4444-444444444444',
-          'teamName': 'Team Alpha',
-          'awardCode': 'HighestGpm',
-          'category': 'Economy',
-          'title': 'Maior GPM da Edição',
-          'description': 'Maior GPM em uma partida válida.',
-          'value': 842.0,
-          'displayValue': '842 GPM',
-          'heroId': 1,
-          'heroName': 'Anti-Mage',
-          'matchSeriesId': '22222222-2222-2222-2222-222222222222',
-          'gameNumber': 1,
-          'awardedAtUtc': '2026-10-01T00:00:00Z',
-        },
-      ],
-      'tournamentsHistory': [
-        {
-          'tournamentId': '33333333-3333-3333-3333-333333333333',
-          'tournamentName': 'Copa Tsurus',
-          'status': 'Completed',
-          'teamId': '44444444-4444-4444-4444-444444444444',
-          'teamName': 'Team Alpha',
-          'roleInTeam': 'Capitão',
-          'placement': 'Champion',
-          'gamesPlayed': 5,
-          'wins': 4,
-          'losses': 1,
-          'avgKda': 5.2,
-          'createdAtUtc': '2026-09-20T00:00:00Z',
         },
       ],
     });
@@ -208,12 +155,6 @@ void main() {
                   onOpenMatch: (_) {},
                   onRetryMatches: () {},
                 ),
-                PlayerTitlesTab(
-                  titlesData: titles,
-                  isLoading: false,
-                  errorMessage: null,
-                  onRetry: () {},
-                ),
               ],
             ),
           ),
@@ -223,10 +164,6 @@ void main() {
 
     expect(find.text('TOP 3 HERÓIS MAIS JOGADOS'), findsOneWidget);
     expect(find.text('RECORDES PESSOAIS'), findsOneWidget);
-    expect(find.text('TROFÉUS CONQUISTADOS'), findsOneWidget);
-    expect(find.text('PRÊMIOS DA EDIÇÃO'), findsOneWidget);
-    expect(find.text('Maior GPM da Edição'), findsOneWidget);
-    expect(find.text('842 GPM'), findsOneWidget);
     expect(find.text('W.O.'), findsOneWidget);
 
     final leftBottom = tester.getRect(find.byType(AppCard).at(0)).bottom;

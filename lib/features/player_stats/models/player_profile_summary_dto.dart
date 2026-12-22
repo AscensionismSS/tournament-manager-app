@@ -2,8 +2,7 @@ import '../../../../core/utils/dota_rank_helper.dart';
 
 /// Aba ativa da tela de estatísticas do jogador.
 enum PlayerStatsTab {
-  overview('overview', 'Perfil & Partidas'),
-  titles('titles', 'Títulos');
+  overview('overview', 'Visão Geral');
 
   final String slug;
   final String label;
@@ -11,9 +10,6 @@ enum PlayerStatsTab {
   const PlayerStatsTab(this.slug, this.label);
 
   static PlayerStatsTab fromSlug(String? slug) {
-    if (slug == null) return PlayerStatsTab.overview;
-    final clean = slug.trim().toLowerCase();
-    if (clean == 'titles') return PlayerStatsTab.titles;
     return PlayerStatsTab.overview;
   }
 }

@@ -5,7 +5,6 @@ import '../../tournaments/models/match_series_dto.dart';
 import '../models/player_matches_dto.dart';
 import '../models/player_profile_summary_dto.dart';
 import '../models/player_stats_dto.dart';
-import '../models/player_titles_dto.dart';
 
 /// Controller responsável pelo estado, filtros e carregamento da tela de Perfil e Estatísticas do Jogador (SRP).
 class PlayerStatsController extends ChangeNotifier {
@@ -37,16 +36,6 @@ class PlayerStatsController extends ChangeNotifier {
   // Filtro global de torneio (header dropdown)
   String? _selectedTournamentId;
   String? get selectedTournamentId => _selectedTournamentId;
-
-  // Estado de Títulos (/titles)
-  PlayerTitlesDto? _titles;
-  PlayerTitlesDto? get titles => _titles;
-
-  bool _isLoadingTitles = false;
-  bool get isLoadingTitles => _isLoadingTitles;
-
-  String? _titlesError;
-  String? get titlesError => _titlesError;
 
   // Estado de Histórico de Partidas (/matches)
   PlayerMatchesPageDto? _matchesPage;
@@ -89,16 +78,8 @@ class PlayerStatsController extends ChangeNotifier {
     }
   }
 
-  /// Inicializa os dados da tela conforme a aba inicial
+  /// Inicializa os dados da tela
   Future<void> initialize() async {
-    if (_activeTab == PlayerStatsTab.titles) {
-      await fetchStats();
-      if (!_isNotFound) {
-        await fetchTitles();
-      }
-      return;
-    }
-
     await Future.wait([
       fetchStats(),
       fetchMatches(),
@@ -113,9 +94,7 @@ class PlayerStatsController extends ChangeNotifier {
 
     if (_isNotFound) return;
 
-    if (tab == PlayerStatsTab.titles && _titles == null && !_isLoadingTitles) {
-      await fetchTitles();
-    } else if (tab == PlayerStatsTab.overview &&
+    if (tab == PlayerStatsTab.overview &&
         _matchesPage == null &&
         !_isLoadingMatches) {
       await fetchMatches();
@@ -146,30 +125,6 @@ class PlayerStatsController extends ChangeNotifier {
       _statsError = 'Não foi possível carregar as estatísticas do jogador.';
     } finally {
       _isLoadingStats = false;
-      _safeNotify();
-    }
-  }
-
-  /// Carrega /api/v1/players/{nick}/titles
-  Future<void> fetchTitles() async {
-    _isLoadingTitles = true;
-    _titlesError = null;
-    _safeNotify();
-
-    try {
-      final url = ApiEndpoints.playerTitles(playerNick);
-      final json = await ApiClient.get(url);
-      _titles = PlayerTitlesDto.fromJson(json);
-    } on ApiException catch (e) {
-      if (e.statusCode == 404) {
-        _isNotFound = true;
-      } else {
-        _titlesError = e.message;
-      }
-    } catch (_) {
-      _titlesError = 'Não foi possível carregar os títulos do jogador.';
-    } finally {
-      _isLoadingTitles = false;
       _safeNotify();
     }
   }

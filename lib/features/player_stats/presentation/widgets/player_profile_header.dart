@@ -6,7 +6,7 @@ import '../../models/player_profile_summary_dto.dart';
 import '../../models/player_stats_dto.dart';
 
 /// Cabeçalho fixo do perfil do jogador (SRP & Dumb UI):
-/// - Linha 1: AppBackButton à esquerda e atalho compacto de Títulos à direita.
+/// - Linha 1: AppBackButton à esquerda e seletor de abas (Visão Geral / Conquistas) à direita.
 /// - Card principal reutilizando AppPlayerCard oficial com resumo rápido à direita.
 class PlayerProfileHeader extends StatelessWidget {
   final PlayerProfileSummaryDto profile;
@@ -29,37 +29,34 @@ class PlayerProfileHeader extends StatelessWidget {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isVeryNarrow = screenWidth < 560;
     final isCompactStrip = screenWidth < 860;
-    final isTitlesView = activeTab == PlayerStatsTab.titles;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. Linha de retorno e acesso rápido aos Títulos
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        // 1. Linha de retorno e botão Visão Geral
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
           children: [
             AppBackButton(
-              label: isTitlesView
-                  ? 'VOLTAR PARA PERFIL'
-                  : (context.canPop() ? 'VOLTAR' : 'VOLTAR PARA MEMBROS'),
+              label: context.canPop() ? 'VOLTAR' : 'VOLTAR PARA MEMBROS',
               onPressed: () {
-                if (isTitlesView) {
-                  onTabChanged(PlayerStatsTab.overview);
-                } else if (context.canPop()) {
+                if (context.canPop()) {
                   context.pop();
                 } else {
                   context.go('/members');
                 }
               },
             ),
-            if (!isTitlesView)
-              AppButton(
-                text: 'Títulos (${summary.titlesWon})',
-                icon: Icons.emoji_events_rounded,
-                size: AppButtonSize.small,
-                variant: AppButtonVariant.secondary,
-                onPressed: () => onTabChanged(PlayerStatsTab.titles),
-              ),
+            AppButton(
+              text: 'Visão Geral',
+              icon: Icons.dashboard_rounded,
+              size: AppButtonSize.small,
+              variant: AppButtonVariant.primary,
+              reserveLeadingSlot: false,
+              onPressed: () => onTabChanged(PlayerStatsTab.overview),
+            ),
           ],
         ),
         const SizedBox(height: 12),

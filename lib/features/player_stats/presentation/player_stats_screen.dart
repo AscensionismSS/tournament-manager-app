@@ -7,7 +7,6 @@ import '../controllers/player_stats_controller.dart';
 import '../models/player_profile_summary_dto.dart';
 import 'widgets/player_overview_tab.dart';
 import 'widgets/player_profile_header.dart';
-import 'widgets/player_titles_tab.dart';
 
 /// Tela orquestradora de Perfil e Estatísticas Competitivas do Jogador (SRP & Dumb UI).
 class PlayerStatsScreen extends StatefulWidget {
@@ -202,12 +201,6 @@ class _PlayerStatsScreenState extends State<PlayerStatsScreen> {
                                 _controller.fetchMatches(page: page),
                             onOpenMatch: _handleOpenMatch,
                             onRetryMatches: _controller.fetchMatches,
-                          ),
-                        PlayerStatsTab.titles => PlayerTitlesTab(
-                            titlesData: _controller.titles,
-                            isLoading: _controller.isLoadingTitles,
-                            errorMessage: _controller.titlesError,
-                            onRetry: _controller.fetchTitles,
                           ),
                       },
                     ],

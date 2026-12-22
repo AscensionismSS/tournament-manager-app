@@ -39,6 +39,7 @@ class HomeDestination {
       route: '/tournaments',
       icon: Icons.emoji_events_rounded,
       accentColor: AppColors.primaryNeon,
+      backgroundAsset: 'assets/images/home_tournament_banner.png',
     ),
     HomeDestination(
       title: 'Membros',

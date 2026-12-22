@@ -260,8 +260,12 @@ void main() {
       expect(AppRouter.resolvePlayerMeRedirect(), '/profile');
       expect(AppRouter.resolvePlayerMeRedirect(rawTab: '   '), '/profile');
       expect(
+        AppRouter.resolvePlayerMeRedirect(rawTab: 'overview'),
+        '/profile?tab=overview',
+      );
+      expect(
         AppRouter.resolvePlayerMeRedirect(rawTab: 'titles'),
-        '/profile?tab=titles',
+        '/profile?tab=overview',
       );
       expect(
         AppRouter.resolvePlayerMeRedirect(rawTab: '../../admin?x=1'),
