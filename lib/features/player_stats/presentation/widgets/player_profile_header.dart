@@ -40,14 +40,8 @@ class PlayerProfileHeader extends StatelessWidget {
           runSpacing: 8,
           children: [
             AppBackButton(
-              label: context.canPop() ? 'VOLTAR' : 'VOLTAR PARA MEMBROS',
-              onPressed: () {
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  context.go('/members');
-                }
-              },
+              label: 'VOLTAR PARA MEMBROS',
+              onPressed: () => context.go('/members'),
             ),
             AppButton(
               text: 'Visão Geral',
@@ -55,7 +49,9 @@ class PlayerProfileHeader extends StatelessWidget {
               size: AppButtonSize.small,
               variant: AppButtonVariant.primary,
               reserveLeadingSlot: false,
-              onPressed: () => onTabChanged(PlayerStatsTab.overview),
+              onPressed: activeTab == PlayerStatsTab.overview
+                  ? () {}
+                  : () => onTabChanged(PlayerStatsTab.overview),
             ),
           ],
         ),
